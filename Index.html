@@ -1,0 +1,1302 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Lab Server Nginx</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: three working panes like a lab bench — missions, a shell into the server, and the client PC's browser/editor. */
+:root{
+  --bg:#e9eef1; --panel:#ffffff; --panel-2:#f4f7f8; --ink:#13212b; --muted:#566874; --line:#d3dde2;
+  --accent:#0d7468; --accent-soft:#d8efeb; --accent-ink:#ffffff;
+  --ok:#1a7f45; --ok-soft:#dcf2e4; --warn:#9a5b00; --warn-soft:#fbeccf; --bad:#b3261e; --bad-soft:#f9dedb; --info:#2457a6; --info-soft:#dde8f8;
+  --term-bg:#0f1a20; --term-fg:#d3e1e8; --term-dim:#7b929e; --term-user:#5cc9b6; --term-path:#7fb2ff; --term-ln:#67d4e6; --term-err:#ff8a80; --term-warn:#f2c46d; --term-ok:#8fdc9a;
+  --f-ui:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --f-display:"Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0b1115; --panel:#121b21; --panel-2:#17222a; --ink:#e2ebef; --muted:#8fa3ae; --line:#24333c;
+  --accent:#3dbfaf; --accent-soft:#143a36; --accent-ink:#06211e;
+  --ok:#6fd08f; --ok-soft:#163824; --warn:#e9b45a; --warn-soft:#3a2c12; --bad:#ff8a80; --bad-soft:#3d1a18; --info:#8ab4ff; --info-soft:#1a2a45;
+  --term-bg:#081014; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0b1115; --panel:#121b21; --panel-2:#17222a; --ink:#e2ebef; --muted:#8fa3ae; --line:#24333c;
+  --accent:#3dbfaf; --accent-soft:#143a36; --accent-ink:#06211e;
+  --ok:#6fd08f; --ok-soft:#163824; --warn:#e9b45a; --warn-soft:#3a2c12; --bad:#ff8a80; --bad-soft:#3d1a18; --info:#8ab4ff; --info-soft:#1a2a45;
+  --term-bg:#081014; color-scheme:dark;}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.5}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{height:100%;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.rack{width:34px;height:34px;border-radius:8px;background:var(--accent);display:grid;align-content:center;gap:4px;padding:0 7px;flex:none}
+.rack i{display:block;height:5px;border-radius:2px;background:var(--accent-ink);opacity:.9;position:relative}
+.rack i::after{content:"";position:absolute;right:2px;top:1.5px;width:2px;height:2px;border-radius:50%;background:var(--accent)}
+.brand h1{font-family:var(--f-display);font-size:18px;font-weight:600;margin:0;letter-spacing:-.01em}
+.brand p{margin:0;color:var(--muted);font-size:12.5px;font-family:var(--f-mono)}
+.top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;padding:4px 10px;border-radius:999px;background:var(--panel-2);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.btn{border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500}
+.btn:hover{background:var(--panel-2)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.sm{padding:3px 9px;font-size:12px}
+main.grid{flex:1;min-height:0;display:grid;grid-template-columns:300px minmax(0,1.15fr) minmax(0,1fr);gap:12px;
+  padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.pane-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex:none}
+.pane-head h2{font-family:var(--f-display);font-size:14px;font-weight:600;margin:0}
+.pane-head .sub{color:var(--muted);font-size:12px;font-family:var(--f-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pane-head .spacer{flex:1}
+
+/* missions */
+.prog{padding:12px 14px 4px;flex:none}
+.prog-row{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.prog-row b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:99px;background:var(--panel-2);overflow:hidden;border:1px solid var(--line)}
+.bar>span{display:block;height:100%;background:var(--accent);width:0;transition:width .4s}
+.toast{margin:8px 14px 0;padding:6px 10px;border-radius:8px;background:var(--ok-soft);color:var(--ok);font-size:12.5px;font-weight:500}
+.mlist{list-style:none;margin:0;padding:8px 8px 14px;overflow:auto;flex:1;min-height:0}
+.mitem{border-radius:8px}
+.mitem+.mitem{margin-top:2px}
+.mhead{width:100%;display:flex;gap:10px;align-items:flex-start;text-align:left;background:none;border:0;padding:8px 8px;border-radius:8px;cursor:pointer}
+.mhead:hover{background:var(--panel-2)}
+.mitem.open{background:var(--panel-2)}
+.dot{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:1px;background:var(--panel)}
+.mitem.done .dot{background:var(--ok);border-color:var(--ok);color:var(--panel)}
+.mitem.cur .dot{border-color:var(--accent);color:var(--accent)}
+.mt{font-weight:600;font-size:13.5px;line-height:1.35}
+.ms{font-size:12px;color:var(--muted)}
+.mitem.done .mt{color:var(--muted)}
+.mbody{padding:0 10px 12px 40px;font-size:13px}
+.mbody p{margin:0 0 8px}
+.mbody code,.inl{font-family:var(--f-mono);font-size:12px;background:var(--panel);border:1px solid var(--line);padding:0 4px;border-radius:4px}
+details.hint{margin-top:4px}
+details.hint summary{cursor:pointer;color:var(--accent);font-weight:500;font-size:12.5px}
+.hint pre{margin:8px 0 0;font-family:var(--f-mono);font-size:11.5px;line-height:1.55;background:var(--term-bg);color:var(--term-fg);padding:10px;border-radius:8px;overflow-x:auto;white-space:pre}
+.hint .runs{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.run{display:block;width:100%;text-align:left;font-family:var(--f-mono);font-size:11.5px;background:var(--term-bg);color:var(--term-ok);border:0;border-radius:6px;padding:5px 8px;cursor:pointer;overflow-x:auto;white-space:nowrap}
+.run:hover{outline:1px solid var(--accent)}
+.run::before{content:"$ ";color:var(--term-dim)}
+.hint .lab{font-size:11.5px;color:var(--muted);margin-top:8px}
+
+/* terminal */
+.term{background:var(--term-bg);border-color:var(--term-bg)}
+.term .pane-head{border-bottom-color:rgba(255,255,255,.08);color:var(--term-fg)}
+.term .pane-head .sub{color:var(--term-dim)}
+.term .btn{background:transparent;border-color:rgba(255,255,255,.16);color:var(--term-fg)}
+.term .btn:hover{background:rgba(255,255,255,.06)}
+.lights{display:flex;gap:6px}
+.lights i{width:10px;height:10px;border-radius:50%;background:#3a4a52}
+.term-body{flex:1;min-height:0;overflow:auto;padding:10px 14px 14px;font-family:var(--f-mono);font-size:13px;line-height:1.5;color:var(--term-fg);cursor:text}
+.term-out .ln{white-space:pre-wrap;word-break:break-word}
+.term-in{display:flex;align-items:baseline;font-family:var(--f-mono);font-size:13px}
+.term-in #prompt{white-space:pre;flex:none}
+#cmd{flex:1;min-width:0;background:transparent;border:0;color:var(--term-fg);font:inherit;caret-color:var(--term-user);padding:0;outline:none}
+.c-p{color:var(--term-user);font-weight:700}.c-path{color:var(--term-path);font-weight:700}.c-dir{color:var(--term-path);font-weight:700}
+.c-ln{color:var(--term-ln)}.c-bad{color:var(--term-err)}.c-err{color:var(--term-err)}.c-warn{color:var(--term-warn)}.c-ok{color:var(--term-ok)}.c-dim{color:var(--term-dim)}.c-b{font-weight:700}
+
+/* side */
+.tabs{display:flex;gap:2px;padding:6px 6px 0;border-bottom:1px solid var(--line);flex:none;background:var(--panel-2)}
+.tab{border:0;background:none;padding:8px 14px;border-radius:8px 8px 0 0;cursor:pointer;font-weight:500;color:var(--muted);position:relative}
+.tab[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 0 var(--panel),inset 0 0 0 1px var(--line);clip-path:inset(-1px -1px 0 -1px)}
+.tab .badge{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-left:6px;vertical-align:middle}
+.tabpanel{flex:1;min-height:0;display:flex;flex-direction:column}
+.bbar{display:flex;gap:6px;padding:10px;align-items:center;flex:none}
+.nav{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;display:grid;place-items:center;flex:none}
+.nav:disabled{opacity:.4;cursor:default}
+.nav svg{width:16px;height:16px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.addr{flex:1;min-width:0;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:0 12px;height:32px;background:var(--panel-2)}
+.addr input{flex:1;min-width:0;border:0;background:transparent;font-family:var(--f-mono);font-size:12.5px;color:var(--ink);outline:none}
+.addr:focus-within{border-color:var(--accent)}
+.addr .lock{font-size:11px;color:var(--muted);font-family:var(--f-mono)}
+.marks{display:flex;gap:6px;padding:0 10px 8px;flex-wrap:wrap;flex:none}
+.mark{font-family:var(--f-mono);font-size:11.5px;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:2px 8px;cursor:pointer;color:var(--muted)}
+.mark:hover{color:var(--ink);border-color:var(--accent)}
+.trace{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel-2);font-size:12px;flex:none}
+.code{font-family:var(--f-mono);font-weight:700;font-size:12px;padding:2px 8px;border-radius:6px;font-variant-numeric:tabular-nums}
+.code.s2{background:var(--ok-soft);color:var(--ok)}.code.s3{background:var(--info-soft);color:var(--info)}.code.s4{background:var(--warn-soft);color:var(--warn)}.code.s5,.code.sx{background:var(--bad-soft);color:var(--bad)}
+.tr{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr b{color:var(--ink);font-weight:500}
+.trace .spacer{flex:1}
+.view{flex:1;min-height:0;position:relative;background:#fff}
+.view iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.heads{flex:none;max-height:40%;overflow:auto;margin:0;padding:10px 12px;font-family:var(--f-mono);font-size:11.5px;line-height:1.55;background:var(--term-bg);color:var(--term-fg);white-space:pre}
+.foot{flex:none;padding:6px 10px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line)}
+
+/* editor */
+.ehead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px;border-bottom:1px solid var(--line);flex:none}
+.ehead .fp{font-family:var(--f-mono);font-size:12.5px;font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tag{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:5px}
+.tag.rw{background:var(--accent-soft);color:var(--accent)}.tag.ro{background:var(--warn-soft);color:var(--warn)}.tag.dirty{background:var(--info-soft);color:var(--info)}
+.ebody{flex:1;min-height:0;display:flex;background:var(--panel)}
+.gutter{flex:none;width:44px;overflow:hidden;padding:10px 8px 10px 0;text-align:right;font-family:var(--f-mono);font-size:12.5px;line-height:1.6;color:var(--muted);background:var(--panel-2);border-right:1px solid var(--line);user-select:none;white-space:pre}
+#edText{flex:1;min-width:0;border:0;resize:none;padding:10px 12px;font-family:var(--f-mono);font-size:12.5px;line-height:1.6;color:var(--ink);background:var(--panel);outline:none;tab-size:4;white-space:pre;overflow:auto}
+.emsg{flex:none;padding:6px 10px;font-family:var(--f-mono);font-size:12px;border-top:1px solid var(--line);background:var(--panel-2);min-height:30px}
+.emsg.bad{color:var(--bad)}.emsg.ok{color:var(--ok)}
+.empty{padding:22px 18px;overflow:auto}
+.empty h3{font-family:var(--f-display);font-size:16px;margin:0 0 6px}
+.empty p{margin:0 0 14px;color:var(--muted);max-width:60ch}
+.flist{display:flex;flex-direction:column;gap:6px}
+.fbtn{display:flex;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--line);background:var(--panel);padding:8px 12px;border-radius:8px;cursor:pointer;font-family:var(--f-mono);font-size:12.5px}
+.fbtn:hover{border-color:var(--accent)}
+.fbtn span{color:var(--muted);font-family:var(--f-ui);font-size:12px;white-space:nowrap}
+
+@media (max-width:1180px){
+  main.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .missions{grid-column:1 / -1;max-height:240px}
+}
+@media (max-width:760px){
+  .app{height:auto;min-height:100%}
+  main.grid{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
+  .missions{max-height:none}
+  .mlist{max-height:420px}
+  .term{height:70vh}
+  .side{height:80vh}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="rack" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div><h1>Lab Server Nginx</h1><p>server-tkj · 192.168.10.20 · Ubuntu 24.04 LTS</p></div>
+    </div>
+    <div class="top-right">
+      <span id="pendPill" class="pill warn" hidden title="File konfigurasi sudah diubah tetapi nginx masih memakai konfigurasi lama">Konfigurasi belum di-reload</span>
+      <span id="svcPill" class="pill">nginx belum terpasang</span>
+      <button id="resetBtn" class="btn sm">Ulangi dari awal</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <aside class="pane missions" aria-label="Misi praktik">
+      <div class="pane-head"><h2>Misi praktik</h2><span class="spacer"></span><span class="sub">otomatis diperiksa</span></div>
+      <div class="prog">
+        <div class="prog-row"><span>Kemajuan</span><b id="progTxt">0 / 8</b></div>
+        <div class="bar"><span id="progBar"></span></div>
+      </div>
+      <div id="toast" class="toast" hidden></div>
+      <ol id="mlist" class="mlist"></ol>
+    </aside>
+
+    <section class="pane term" aria-label="Terminal server">
+      <div class="pane-head">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <h2>Terminal</h2>
+        <span class="sub">ssh siswa@192.168.10.20</span>
+        <span class="spacer"></span>
+        <button class="btn sm" id="helpBtn">help</button>
+        <button class="btn sm" id="clearBtn">clear</button>
+      </div>
+      <div class="term-body" id="termBody">
+        <div class="term-out" id="termOut"></div>
+        <div class="term-in"><span id="prompt"></span><input id="cmd" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Perintah terminal"></div>
+      </div>
+    </section>
+
+    <section class="pane side" aria-label="PC siswa">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" id="tabB" data-tab="browser" aria-selected="true">Browser PC siswa</button>
+        <button class="tab" role="tab" id="tabE" data-tab="editor" aria-selected="false">Editor<span class="badge" id="edBadge" hidden></span></button>
+      </div>
+
+      <div class="tabpanel" id="pBrowser">
+        <div class="bbar">
+          <button class="nav" id="bBack" title="Kembali" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button class="nav" id="bReload" title="Muat ulang" aria-label="Muat ulang"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
+          <form class="addr" id="addrForm"><span class="lock">http</span><input id="addr" value="http://192.168.10.20/" aria-label="Alamat"></form>
+          <button class="btn primary sm" id="bGo">Buka</button>
+        </div>
+        <div class="marks" id="marks"></div>
+        <div class="trace" id="trace"></div>
+        <div class="view"><iframe id="frame" sandbox="allow-same-origin" title="Tampilan halaman"></iframe></div>
+        <pre class="heads" id="heads" hidden></pre>
+        <div class="foot">PC siswa 192.168.10.50 · DNS lab mengarahkan semua nama domain ke 192.168.10.20</div>
+      </div>
+
+      <div class="tabpanel" id="pEditor" hidden>
+        <div id="edEmpty" class="empty">
+          <h3>Belum ada file yang dibuka</h3>
+          <p>Buka file dari terminal dengan <span class="inl">sudo nano /path/file</span>. Tanpa <span class="inl">sudo</span>, file di /etc dan /var hanya bisa dibaca.</p>
+          <div class="flist" id="flist"></div>
+        </div>
+        <div id="edWrap" hidden style="display:flex;flex-direction:column;flex:1;min-height:0">
+          <div class="ehead">
+            <span class="fp" id="edPath"></span>
+            <span class="tag" id="edMode"></span>
+            <span class="tag dirty" id="edDirty" hidden>Belum disimpan</span>
+            <button class="btn primary sm" id="edSave">Simpan</button>
+            <button class="btn sm" id="edClose">Tutup</button>
+          </div>
+          <div class="ebody"><div class="gutter" id="gutter">1</div><textarea id="edText" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Isi file"></textarea></div>
+          <div class="emsg" id="edMsg">Ctrl+S simpan · Esc tutup</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const IP='192.168.10.20', CLIENT='192.168.10.50', HOSTNAME='server-tkj', HOME='/home/siswa', VER='1.24.0', PKG='1.24.0-2ubuntu7.1';
+const KEY='lab-nginx-v1';
+const D=()=>({t:'d'}), F=c=>({t:'f',c}), L=to=>({t:'l',to});
+const C=(cls,t)=>'\x01'+cls+'\x02'+t+'\x03';
+const strip=s=>String(s).replace(/\x01\w+\x02|\x03/g,'');
+
+/* ---------- default files ---------- */
+const NGINX_CONF=`user www-data;
+worker_processes auto;
+pid /run/nginx.pid;
+error_log /var/log/nginx/error.log;
+
+events {
+	worker_connections 768;
+}
+
+http {
+	##
+	# Pengaturan dasar
+	##
+	sendfile on;
+	tcp_nopush on;
+	types_hash_max_size 2048;
+	# server_tokens off;
+
+	include /etc/nginx/mime.types;
+	default_type application/octet-stream;
+
+	##
+	# Logging
+	##
+	access_log /var/log/nginx/access.log;
+
+	gzip on;
+
+	##
+	# Virtual host
+	##
+	include /etc/nginx/conf.d/*.conf;
+	include /etc/nginx/sites-enabled/*;
+}
+`;
+const MIME=`types {
+    text/html                html htm shtml;
+    text/css                 css;
+    text/plain               txt;
+    application/javascript   js;
+    application/json         json;
+    image/png                png;
+    image/jpeg               jpeg jpg;
+    image/svg+xml            svg;
+    image/x-icon             ico;
+}
+`;
+const DEFAULT_SITE=`##
+# Situs default. Buat file baru di sites-available untuk situs lain,
+# lalu aktifkan dengan symlink ke sites-enabled.
+##
+server {
+	listen 80 default_server;
+	listen [::]:80 default_server;
+
+	root /var/www/html;
+
+	# Tambahkan index.php jika memakai PHP
+	index index.html index.htm index.nginx-debian.html;
+
+	server_name _;
+
+	location / {
+		# Coba file, lalu folder, jika tidak ada tampilkan 404.
+		try_files $uri $uri/ =404;
+	}
+}
+`;
+const WELCOME=`<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome to nginx!</title>
+<style>
+html { color-scheme: light dark; }
+body { width: 35em; margin: 0 auto;
+font-family: Tahoma, Verdana, Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Welcome to nginx!</h1>
+<p>If you see this page, the nginx web server is successfully installed and
+working. Further configuration is required.</p>
+
+<p>For online documentation and support please refer to
+<a href="http://nginx.org/">nginx.org</a>.<br/>
+Commercial support is available at
+<a href="http://nginx.com/">nginx.com</a>.</p>
+
+<p><em>Thank you for using nginx.</em></p>
+</body>
+</html>
+`;
+
+function fresh(){
+  const fs={};
+  ['/','/etc','/home',HOME,'/var','/var/log','/var/lib','/run','/tmp','/usr','/usr/sbin','/opt','/opt/api'].forEach(p=>fs[p]=D());
+  fs['/etc/hosts']=F('127.0.0.1 localhost\n127.0.1.1 server-tkj\n\n# Tambahkan nama domain di bawah ini agar bisa dipakai dari server\n');
+  fs['/etc/hostname']=F('server-tkj\n');
+  fs[HOME+'/catatan.txt']=F('Catatan praktik nginx\n- Aplikasi backend sudah berjalan di 127.0.0.1:3000 (lihat /opt/api)\n- Gunakan sudo untuk mengubah file di /etc dan /var\n- Uji konfigurasi dengan: sudo nginx -t\n');
+  fs['/opt/api/server.js']=F("// Aplikasi backend contoh (sudah berjalan sebagai layanan)\nconst http = require('http');\n\nhttp.createServer((req, res) => {\n  res.setHeader('Content-Type', 'application/json');\n  res.end(JSON.stringify({ aplikasi: 'API Sekolah', path: req.url }));\n}).listen(3000, '127.0.0.1');\n");
+  return {fs, cwd:HOME, installed:false, updated:false, svc:'inactive', enabled:false, since:null, pid:0, snap:null, journal:[], reqs:[], hist:[], seq:0, done:[], open:null};
+}
+
+let S, ACTIVE=null, restored=false;
+try{ const raw=localStorage.getItem(KEY); if(raw){ S=JSON.parse(raw); restored=true; } }catch(e){}
+if(!S||!S.fs) S=fresh();
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+
+/* ---------- virtual filesystem ---------- */
+function norm(p){ const o=[]; for(const s of p.split('/')){ if(!s||s==='.')continue; if(s==='..')o.pop(); else o.push(s); } return '/'+o.join('/'); }
+function abs(p){ if(p==null||p==='')return S.cwd; if(p==='~')return HOME; if(p.startsWith('~/'))p=HOME+p.slice(1); return norm(p.startsWith('/')?p:S.cwd+'/'+p); }
+function dir(p){ const i=p.lastIndexOf('/'); return i<=0?'/':p.slice(0,i); }
+function base(p){ return p.slice(p.lastIndexOf('/')+1); }
+function join(d,n){ return (d==='/'?'':d)+'/'+n; }
+function real(p, fs=S.fs, depth=0){
+  if(depth>10) return null;
+  const parts=p.split('/').filter(Boolean); let cur='';
+  for(const part of parts){
+    cur+='/'+part; const n=fs[cur];
+    if(n&&n.t==='l'){ const tgt=norm(n.to.startsWith('/')?n.to:dir(cur)+'/'+n.to); const r=real(tgt,fs,depth+1); if(r==null) return null; cur=r==='/'?'':r; }
+  }
+  return cur||'/';
+}
+function get(p,fs=S.fs){ const r=real(p,fs); return r==null?undefined:fs[r]; }
+function rpar(p,fs=S.fs){ if(p==='/')return '/'; const rd=real(dir(p),fs); return rd==null?null:join(rd,base(p)); }
+function kids(d,fs=S.fs){ const pre=d==='/'?'/':d+'/'; return Object.keys(fs).filter(k=>k!==d&&k.startsWith(pre)&&!k.slice(pre.length).includes('/')).sort(); }
+function readF(p,fs=S.fs){ const n=get(p,fs); return n&&n.t==='f'?n.c:null; }
+function canW(p,sudo){ return sudo||p===HOME||p.startsWith(HOME+'/')||p==='/tmp'||p.startsWith('/tmp/'); }
+const ERRT={noent:'No such file or directory',perm:'Permission denied',isdir:'Is a directory',notdir:'Not a directory',exists:'File exists'};
+function wr(p,c,sudo,app=false){
+  const rp=rpar(p); if(rp==null) return 'noent';
+  const pd=S.fs[dir(rp)]; if(!pd) return 'noent'; if(pd.t!=='d') return 'notdir';
+  const target=S.fs[rp]&&S.fs[rp].t==='l'?real(rp):rp; if(target==null) return 'noent';
+  const td=S.fs[dir(target)]; if(!td||td.t!=='d') return 'noent';
+  const tn=S.fs[target]; if(tn&&tn.t==='d') return 'isdir';
+  if(!canW(target,sudo)) return 'perm';
+  S.fs[target]=F(app&&tn&&tn.t==='f'?tn.c+c:c); return null;
+}
+function mk(p,sudo){ const rp=rpar(p); if(rp==null) return 'noent'; if(S.fs[rp]) return 'exists'; const pd=S.fs[dir(rp)]; if(!pd) return 'noent'; if(pd.t!=='d') return 'notdir'; if(!canW(rp,sudo)) return 'perm'; S.fs[rp]=D(); return null; }
+function owner(p){ return p===HOME||p.startsWith(HOME+'/')?'siswa':'root'; }
+
+/* ---------- time ---------- */
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const p2=n=>String(n).padStart(2,'0');
+function tz(){ const o=-new Date().getTimezoneOffset(); const s=o>=0?'+':'-'; const a=Math.abs(o); return s+p2(Math.floor(a/60))+p2(a%60); }
+function tzName(){ const o=-new Date().getTimezoneOffset(); return o===420?'WIB':o===480?'WITA':o===540?'WIT':'UTC'+tz(); }
+function tAccess(d=new Date()){ return `${p2(d.getDate())}/${MON[d.getMonth()]}/${d.getFullYear()}:${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())} ${tz()}`; }
+function tErr(d=new Date()){ return `${d.getFullYear()}/${p2(d.getMonth()+1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; }
+function tJour(d=new Date()){ return `${MON[d.getMonth()]} ${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; }
+function tLs(d=new Date()){ return `${MON[d.getMonth()]} ${String(d.getDate()).padStart(2,' ')} ${p2(d.getHours())}:${p2(d.getMinutes())}`; }
+function tStatus(ms){ const d=new Date(ms); return `${DAY[d.getDay()]} ${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())} ${tzName()}`; }
+function ago(ms){ let s=Math.max(0,Math.floor((Date.now()-ms)/1000)); const m=Math.floor(s/60); s%=60; return m?`${m}min ${s}s ago`:`${s}s ago`; }
+function journal(src,msg){ S.journal.push(`${tJour()} ${HOSTNAME} ${src}: ${msg}`); if(S.journal.length>200) S.journal.splice(0,S.journal.length-200); }
+function appendLog(file,line){ const n=S.fs[file]; if(n&&n.t==='f'){ n.c+=line+'\n'; if(n.c.length>60000) n.c=n.c.slice(-50000).replace(/^[^\n]*\n/,''); } }
+
+/* ---------- nginx config parser ---------- */
+const M=['main'], Hh=['http'], Sv=['server'], Lc=['location'], HSL=['http','server','location'], SL=['server','location'], ANY=['main','events','http','server','location'];
+const DIRS={
+  user:{c:M,a:[1,2]}, worker_processes:{c:M,a:[1,1]}, pid:{c:M,a:[1,1]}, error_log:{c:['main','http','server','location'],a:[1,2]},
+  include:{c:ANY,a:[1,1]}, events:{c:M,a:[0,0],b:1}, http:{c:M,a:[0,0],b:1},
+  worker_connections:{c:['events'],a:[1,1]}, multi_accept:{c:['events'],a:[1,1],f:1},
+  sendfile:{c:HSL,a:[1,1],f:1}, tcp_nopush:{c:HSL,a:[1,1],f:1}, tcp_nodelay:{c:HSL,a:[1,1],f:1}, keepalive_timeout:{c:HSL,a:[1,2]},
+  types_hash_max_size:{c:Hh,a:[1,1]}, server_tokens:{c:HSL,a:[1,1],f:1}, default_type:{c:HSL,a:[1,1]}, types:{c:HSL,a:[0,0],b:1},
+  access_log:{c:HSL,a:[1,4]}, gzip:{c:HSL,a:[1,1],f:1}, gzip_vary:{c:HSL,a:[1,1],f:1}, gzip_types:{c:HSL,a:[1,99]},
+  client_max_body_size:{c:HSL,a:[1,1]}, charset:{c:HSL,a:[1,1]},
+  server:{c:Hh,a:[0,0],b:1}, listen:{c:Sv,a:[1,9]}, server_name:{c:Sv,a:[1,99]}, root:{c:HSL,a:[1,1]}, index:{c:HSL,a:[1,99]},
+  location:{c:SL,a:[1,2],b:1}, try_files:{c:SL,a:[2,99]}, return:{c:SL,a:[1,2]}, rewrite:{c:SL,a:[2,3]},
+  proxy_pass:{c:Lc,a:[1,1]}, proxy_set_header:{c:HSL,a:[2,2]}, proxy_http_version:{c:HSL,a:[1,1]}, alias:{c:Lc,a:[1,1]},
+  error_page:{c:HSL,a:[2,99]}, autoindex:{c:HSL,a:[1,1],f:1}, add_header:{c:HSL,a:[2,3]}, allow:{c:HSL,a:[1,1]}, deny:{c:HSL,a:[1,1]},
+  expires:{c:HSL,a:[1,2]}, internal:{c:Lc,a:[0,0]}, ssl_certificate:{c:['http','server'],a:[1,1]}, ssl_certificate_key:{c:['http','server'],a:[1,1]}, ssl_protocols:{c:['http','server'],a:[1,9]}
+};
+function cerr(msg,file,line){ return {msg,file,line}; }
+function lexConf(text){
+  const toks=[]; let i=0, line=1; const n=text.length;
+  while(i<n){
+    const ch=text[i];
+    if(ch==='\n'){line++;i++;continue;}
+    if(/\s/.test(ch)){i++;continue;}
+    if(ch==='#'){ while(i<n&&text[i]!=='\n')i++; continue; }
+    if(ch==='{'||ch==='}'||ch===';'){ toks.push({v:ch,s:1,line}); i++; continue; }
+    if(ch==='"'||ch==="'"){ const q=ch; let v=''; const l0=line; i++; while(i<n&&text[i]!==q){ if(text[i]==='\\'&&i+1<n){v+=text[i+1];i+=2;continue;} if(text[i]==='\n')line++; v+=text[i++]; } if(i>=n) return {eof:true,line,toks}; i++; toks.push({v,q:1,line:l0}); continue; }
+    let v=''; while(i<n&&!/\s/.test(text[i])&&!'{};'.includes(text[i])){ v+=text[i++]; } toks.push({v,line});
+  }
+  return {toks,line};
+}
+function parseConf(text,file){
+  const lx=lexConf(text); if(lx.eof) throw cerr('unexpected end of file, expecting ";" or "}"',file,lx.line);
+  const t=lx.toks, lastLine=lx.line; let i=0;
+  function block(top){
+    const nodes=[];
+    while(i<t.length){
+      const k=t[i];
+      if(k.s&&k.v==='}'){ if(top) throw cerr('unexpected "}"',file,k.line); i++; return nodes; }
+      if(k.s) throw cerr(`unexpected "${k.v}"`,file,k.line);
+      const name=k.v, line=k.line; i++; const args=[];
+      while(i<t.length&&!t[i].s){ args.push(t[i].v); i++; }
+      if(i>=t.length) throw cerr('unexpected end of file, expecting ";" or "}"',file,lastLine);
+      const term=t[i];
+      if(term.v==='}') throw cerr('unexpected "}"',file,term.line);
+      i++;
+      if(term.v==='{') nodes.push({name,args,children:block(false),line,file});
+      else nodes.push({name,args,children:null,line,file});
+    }
+    if(!top) throw cerr('unexpected end of file, expecting "}"',file,lastLine);
+    return nodes;
+  }
+  return block(true);
+}
+function globConf(pat,fs){
+  const p=pat.startsWith('/')?norm(pat):norm('/etc/nginx/'+pat);
+  if(!p.includes('*')&&!p.includes('?')) return [p];
+  const d=dir(p), bp=base(p); const rd=real(d,fs); if(rd==null||!fs[rd]||fs[rd].t!=='d') return [];
+  const re=new RegExp('^'+bp.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'[^/]*').replace(/\?/g,'.')+'$');
+  return kids(rd,fs).map(base).filter(nm=>re.test(nm)&&(!nm.startsWith('.')||bp.startsWith('.'))).map(nm=>join(d,nm));
+}
+function parseListen(args){
+  const a=args[0]; let addr='*', port=80, v6=false, bad=null;
+  if(a.startsWith('[')){ v6=true; const m=a.match(/^\[([^\]]*)\](?::(\d+))?$/); if(!m) bad='host'; else { addr='['+m[1]+']'; port=m[2]?+m[2]:80; } }
+  else if(/^\d+$/.test(a)) port=+a;
+  else if(a.includes(':')){ const i=a.lastIndexOf(':'); const h=a.slice(0,i), pp=a.slice(i+1); addr=(h==='*'||h==='0.0.0.0')?'*':h==='localhost'?'127.0.0.1':h; if(!/^\d+$/.test(pp)) bad='port'; else port=+pp; if(addr!=='*'&&!/^\d{1,3}(\.\d{1,3}){3}$/.test(addr)) bad='host'; }
+  else if(/^\d{1,3}(\.\d{1,3}){3}$/.test(a)) addr=a;
+  else if(a==='localhost') addr='127.0.0.1';
+  else bad='host';
+  if(!bad&&(port<1||port>65535)) bad='port';
+  return {addr,port,v6,def:args.includes('default_server')||args.includes('default'),ssl:args.includes('ssl'),bad,raw:a};
+}
+function expand(nodes,ctx,fs,files){
+  const out=[];
+  for(const n of nodes){
+    if(ctx==='types'){ out.push(n); continue; }
+    const sp=DIRS[n.name];
+    if(!sp) throw cerr(`unknown directive "${n.name}"`,n.file,n.line);
+    if(!sp.c.includes(ctx)) throw cerr(`"${n.name}" directive is not allowed here`,n.file,n.line);
+    if(sp.b&&!n.children) throw cerr(`directive "${n.name}" has no opening "{"`,n.file,n.line);
+    if(!sp.b&&n.children) throw cerr(`directive "${n.name}" is not terminated by ";"`,n.file,n.line);
+    if(n.args.length<sp.a[0]||n.args.length>sp.a[1]) throw cerr(`invalid number of arguments in "${n.name}" directive`,n.file,n.line);
+    if(sp.f&&!['on','off'].includes(n.args[0])&&!(n.name==='server_tokens'&&n.args[0]==='build')) throw cerr(`invalid value "${n.args[0]}" in "${n.name}" directive, it must be "on" or "off"`,n.file,n.line);
+    if(n.name==='listen'){ const l=parseListen(n.args); if(l.bad==='host') throw cerr(`host not found in "${n.args[0]}" of the "listen" directive`,n.file,n.line); if(l.bad==='port') throw cerr(`invalid port in "${n.args[0]}" of the "listen" directive`,n.file,n.line); }
+    if(n.name==='return'){ const a0=n.args[0]; const num=/^\d+$/.test(a0); if((n.args.length===2&&!num)||(n.args.length===1&&!num&&!/^(https?:\/\/|\$scheme)/.test(a0))||(num&&+a0>999)) throw cerr(`invalid return code "${a0}"`,n.file,n.line); }
+    if(n.name==='location'){
+      if(n.args.length===2&&!['=','~','~*','^~'].includes(n.args[0])) throw cerr(`invalid location modifier "${n.args[0]}"`,n.file,n.line);
+      if(n.args.length===2&&n.args[0].startsWith('~')){ try{ new RegExp(n.args[1]); }catch(e){ throw cerr(`pcre2_compile() failed: missing closing parenthesis in "${n.args[1]}"`,n.file,n.line); } }
+    }
+    if(n.name==='include'){
+      const list=globConf(n.args[0],fs);
+      for(const f of list){
+        const node=get(f,fs);
+        if(node&&node.t==='d') throw cerr(`pread() "${f}" failed (21: Is a directory)`,n.file,n.line);
+        if(!node||node.t!=='f') throw cerr(`open() "${f}" failed (2: No such file or directory)`,n.file,n.line);
+        files.push(f);
+        out.push(...expand(parseConf(node.c,f),ctx,fs,files));
+      }
+      continue;
+    }
+    if(n.children){ const cc={http:'http',server:'server',location:'location',events:'events',types:'types'}[n.name]; n.children=expand(n.children,cc,fs,files); }
+    out.push(n);
+  }
+  return out;
+}
+function mkScope(){ return {d:{},acl:[],errp:{}}; }
+function addDir(sc,n){
+  if(n.name==='allow'||n.name==='deny') sc.acl.push({t:n.name,v:n.args[0]});
+  else if(n.name==='error_page'){ const pg=n.args[n.args.length-1]; n.args.slice(0,-1).forEach(c=>{ if(/^\d{3}$/.test(c)) sc.errp[c]=pg; }); }
+  else (sc.d[n.name]=sc.d[n.name]||[]).push(n.args);
+}
+function buildServer(n){
+  const s=mkScope(); s.locs=[]; s.listens=[]; s.names=[]; s.file=n.file; s.line=n.line;
+  for(const c of n.children){
+    if(c.name==='listen'){ const l=parseListen(c.args); l.file=c.file; l.line=c.line; s.listens.push(l); }
+    else if(c.name==='server_name') s.names.push(...c.args.map(x=>x.toLowerCase()));
+    else if(c.name==='location'){
+      const l=mkScope();
+      if(c.args.length===2){ l.mod=c.args[0]; l.path=c.args[1]; }
+      else if(c.args[0].length>1&&c.args[0][0]==='='){ l.mod='='; l.path=c.args[0].slice(1); }
+      else { l.mod=''; l.path=c.args[0]; }
+      l.file=c.file; l.line=c.line;
+      for(const cc of c.children) if(!cc.children) addDir(l,cc);
+      s.locs.push(l);
+    } else if(!c.children) addDir(s,c);
+  }
+  if(!s.listens.length) s.listens.push({addr:'*',port:80,v6:false,def:false,raw:'80',file:n.file,line:n.line});
+  return s;
+}
+function buildModel(tree){
+  const http=mkScope(); http.servers=[];
+  const H=tree.find(x=>x.name==='http');
+  if(H) for(const n of H.children){ if(n.name==='server') http.servers.push(buildServer(n)); else if(!n.children) addDir(http,n); else if(n.name==='types'){ http.mime={}; n.children.forEach(t=>t.args.forEach(ext=>http.mime[ext]=t.name)); } }
+  return {http,servers:http.servers};
+}
+function semantic(model,fs){
+  const warns=[], defs={}, names={};
+  for(const s of model.servers){
+    for(const l of s.listens){
+      const key=(l.v6?'[::]':(l.addr==='*'?'0.0.0.0':l.addr))+':'+l.port;
+      if(l.def){ if(defs[key]) throw cerr(`a duplicate default server for ${key}`,l.file,l.line); defs[key]=1; }
+      if(l.ssl){
+        const cert=(s.d.ssl_certificate||model.http.d.ssl_certificate||[])[0];
+        if(!cert) throw cerr(`no "ssl_certificate" is defined for the "listen ... ssl" directive`,s.file,s.line);
+        if(!get(cert[0],fs)&&!get(cert[0])) throw cerr(`cannot load certificate "${cert[0]}": BIO_new_file() failed (SSL: error:80000002:system library::No such file or directory)`,s.file,s.line);
+      }
+      if(!l.v6) for(const nm of s.names){ if(nm==='_'||nm==='') continue; const k=key+'|'+nm; if(names[k]) warns.push(`conflicting server name "${nm}" on ${key}, ignored`); else names[k]=s; }
+    }
+  }
+  return warns;
+}
+function testConfig(fs){
+  const files=[]; const main='/etc/nginx/nginx.conf';
+  try{
+    const node=get(main,fs); if(!node||node.t!=='f') throw cerr(`open() "${main}" failed (2: No such file or directory)`);
+    files.push(main);
+    const tree=expand(parseConf(node.c,main),'main',fs,files);
+    const model=buildModel(tree); const warns=semantic(model,fs);
+    return {ok:true,warns,model,files};
+  }catch(e){ if(e&&e.msg!==undefined) return {ok:false,emerg:e.file?`${e.msg} in ${e.file}:${e.line}`:e.msg,files}; throw e; }
+}
+function etcSnap(fs){ const o={}; for(const k in fs) if(k==='/etc'||k.startsWith('/etc/')) o[k]=Object.assign({},fs[k]); return o; }
+function nginxKeys(fs){ return Object.keys(fs).filter(k=>k.startsWith('/etc/nginx')).sort().map(k=>k+'='+JSON.stringify(fs[k])).join('\n'); }
+
+/* ---------- HTTP engine ---------- */
+const REASON={200:'OK',201:'Created',204:'No Content',301:'Moved Permanently',302:'Found',303:'See Other',304:'Not Modified',307:'Temporary Redirect',308:'Permanent Redirect',400:'Bad Request',401:'Unauthorized',403:'Forbidden',404:'Not Found',405:'Not Allowed',410:'Gone',418:"I'm a teapot",429:'Too Many Requests',500:'Internal Server Error',502:'Bad Gateway',503:'Service Temporarily Unavailable',504:'Gateway Time-out'};
+const EXT={html:'text/html',htm:'text/html',css:'text/css',txt:'text/plain',js:'application/javascript',json:'application/json',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',ico:'image/x-icon'};
+function hostsLookup(h){ const t=readF('/etc/hosts')||''; for(const line of t.split('\n')){ const l=line.replace(/#.*/,'').trim(); if(!l) continue; const p=l.split(/\s+/); if(p.slice(1).map(x=>x.toLowerCase()).includes(h)) return p[0]; } return null; }
+function ip2n(ip){ const p=ip.split('.').map(Number); if(p.length!==4||p.some(x=>isNaN(x)))return null; return ((p[0]<<24)>>>0)+(p[1]<<16)+(p[2]<<8)+p[3]; }
+function ipMatch(rule,ip){ if(rule==='all') return true; if(rule.includes('/')){ const [b,m]=rule.split('/'); const bn=ip2n(b), n=ip2n(ip); if(bn==null||n==null) return false; const mask=m==='0'?0:(~0<<(32-+m))>>>0; return ((bn&mask)>>>0)===((n&mask)>>>0); } return rule===ip; }
+function firstD(sc,name){ for(const s of sc){ if(s&&s.d[name]) return s.d[name]; } return null; }
+function serverTokens(sc){ const v=firstD(sc,'server_tokens'); return !(v&&v[0][0]==='off'); }
+function sname(sv){ return sv.names.find(n=>n&&n!=='_')||sv.names[0]||'""'; }
+function matchName(nm,h){ if(nm===h) return 3; if(nm.startsWith('*.')&&h.endsWith(nm.slice(1))) return 2; if(nm.startsWith('.')&&(h===nm.slice(1)||h.endsWith(nm))) return 2; if(nm.endsWith('.*')&&h.startsWith(nm.slice(0,-1))) return 2; if(nm.startsWith('~')){ try{ if(new RegExp(nm.slice(1)).test(h)) return 1; }catch(e){} } return 0; }
+function pickServer(cands,h,port){
+  let best=null, sc=0;
+  for(const s of cands) for(const nm of s.names){ const m=matchName(nm,h); if(m>sc){ sc=m; best=s; } }
+  if(best) return {srv:best,byName:true};
+  const d=cands.find(s=>s.listens.some(l=>l.port===port&&l.def&&!l.v6));
+  return {srv:d||cands[0],byName:false};
+}
+function matchLoc(srv,uri){
+  const ex=srv.locs.find(l=>l.mod==='='&&l.path===uri); if(ex) return ex;
+  let best=null; for(const l of srv.locs){ if((l.mod===''||l.mod==='^~')&&uri.startsWith(l.path)&&(!best||l.path.length>best.path.length)) best=l; }
+  if(best&&best.mod==='^~') return best;
+  for(const l of srv.locs){ if(l.mod==='~'||l.mod==='~*'){ try{ if(new RegExp(l.path,l.mod==='~*'?'i':'').test(uri)) return l; }catch(e){} } }
+  return best;
+}
+function subst(ctx,s,uri){ return s.replace(/\$(request_uri|uri|host|scheme|remote_addr|server_name|args|request_method)/g,(m,k)=>({request_uri:ctx.uri+ctx.search,uri,host:ctx.hn,scheme:'http',remote_addr:ctx.ip,server_name:sname(ctx.srv),args:ctx.search.replace(/^\?/,''),request_method:'GET'})[k]); }
+function defaultHtml(code,tokens){ const r=REASON[code]||''; return `<html>\r\n<head><title>${code} ${r}</title></head>\r\n<body>\r\n<center><h1>${code} ${r}</h1></center>\r\n<hr><center>${tokens?'nginx/'+VER+' (Ubuntu)':'nginx'}</center>\r\n</body>\r\n</html>\r\n`; }
+function errLog(ctx,msg){ ctx.errs.push(`${tErr()} [error] ${S.pid+1}#${S.pid+1}: *${S.seq} ${msg}, client: ${ctx.ip}, server: ${sname(ctx.srv)}, request: "GET ${ctx.uri}${ctx.search} HTTP/1.1", host: "${ctx.hostHdr}"`); }
+function mimeOf(ctx,fp){ const e=(fp.split('.').pop()||'').toLowerCase(); const m=ctx.cfg.http.mime||{}; if(m[e]) return m[e]; const dt=firstD([ctx.cfg.http],'default_type'); return dt?dt[0][0]:'text/plain'; }
+function fileResp(ctx,fp,c){ return {status:200,body:c,ctype:mimeOf(ctx,fp),served:fp,act:'File: '+fp}; }
+function errPage(ctx,code,sc,depth){
+  for(const s of sc){ if(s&&s.errp[code]){ const pg=s.errp[code];
+    if(/^https?:\/\//.test(pg)) return {status:302,location:pg,body:defaultHtml(302,serverTokens(sc)),ctype:'text/html',served:'redirect',act:`error_page ${code} → ${pg}`};
+    if(depth<4&&!ctx.inErr){ ctx.inErr=true; const r=serve(ctx,pg,depth+1); ctx.inErr=false; if(r.status===200) return Object.assign({},r,{status:code,served:'errorpage:'+r.served,act:`error_page ${code} → ${pg} (${r.served})`}); }
+    break; } }
+  return {status:code,body:defaultHtml(code,serverTokens(sc)),ctype:'text/html',served:'default:'+code,act:`Halaman error bawaan ${code}`};
+}
+function backend(path,hostHdr){
+  const data={aplikasi:'API Sekolah',versi:'1.0',pesan:'Halo dari backend Node.js di port 3000',path,host_diterima:hostHdr,waktu:new Date().toISOString()};
+  if(/siswa/.test(path)) data.data=[{nis:'2425001',nama:'Ayu Lestari',kelas:'XI TKJ 1'},{nis:'2425002',nama:'Bima Pratama',kelas:'XI TKJ 1'},{nis:'2425003',nama:'Citra Wulandari',kelas:'XI TKJ 2'}];
+  return {status:200,body:JSON.stringify(data,null,2)+'\n',ctype:'application/json',xheaders:['X-Powered-By: Express']};
+}
+function proxy(ctx,loc,uri){
+  const pp=subst(ctx,loc.d.proxy_pass[0][0],uri);
+  const m=pp.match(/^https?:\/\/([^/]+)(\/.*)?$/);
+  if(!m){ errLog(ctx,`invalid URL prefix in "${pp}"`); return errPage(ctx,502,[loc,ctx.srv,ctx.cfg.http],9); }
+  const hp=m[1]; const hh=hp.split(':')[0]; const port=+(hp.split(':')[1]||80);
+  let up=uri; if(m[2]!==undefined&&(loc.mod===''||loc.mod==='^~')) up=m[2]+uri.slice(loc.path.length);
+  up=up.replace(/\/{2,}/g,'/')+ctx.search;
+  const hs=(firstD([loc,ctx.srv,ctx.cfg.http],'proxy_set_header')||[]).find(a=>a[0].toLowerCase()==='host');
+  const hostHdr=hs?subst(ctx,hs[1],uri):hp;
+  if((hh==='127.0.0.1'||hh==='localhost')&&port===3000){ const r=backend(up,hostHdr); return Object.assign(r,{served:'proxy:3000',act:`proxy_pass → http://${hp}${up}`}); }
+  errLog(ctx,`connect() failed (111: Connection refused) while connecting to upstream, upstream: "http://${hh==='localhost'?'127.0.0.1':hh}:${port}${up}"`.replace(', client',''));
+  const r=errPage(ctx,502,[loc,ctx.srv,ctx.cfg.http],9); r.act=`proxy_pass ke ${hp} gagal (tidak ada aplikasi di port ${port})`; return r;
+}
+function listing(dirPath,uri){
+  const items=kids(real(dirPath)).map(k=>{ const n=get(k); return base(k)+(n&&n.t==='d'?'/':''); });
+  return `<html>\r\n<head><title>Index of ${uri}</title></head>\r\n<body>\r\n<h1>Index of ${uri}</h1><hr><pre><a href="../">../</a>\r\n${items.map(n=>`<a href="${n}">${n}</a>`).join('\r\n')}\r\n</pre><hr></body>\r\n</html>\r\n`;
+}
+function dirIndex(ctx,uri,fp,idx,auto,sc,depth){
+  const d=fp.replace(/\/$/,'');
+  for(const nm of idx){ const f=d+'/'+nm; const n=get(f); if(n&&n.t==='f') return fileResp(ctx,f,n.c); }
+  if(auto) return {status:200,body:listing(d,uri),ctype:'text/html',served:'autoindex:'+d,act:'autoindex: daftar isi '+d+'/'};
+  const dn=get(d); if(dn&&dn.t==='d'){ errLog(ctx,`directory index of "${d}/" is forbidden`); const r=errPage(ctx,403,sc,depth); r.act=(r.act||'')+' · tidak ada file index di '+d+'/'; return r; }
+  errLog(ctx,`"${d}/${idx[0]}" is not found (2: No such file or directory)`); return errPage(ctx,404,sc,depth);
+}
+function staticServe(ctx,uri,loc,sc,depth){
+  const rootD=firstD(sc,'root'); const root=rootD?rootD[0][0]:'/usr/share/nginx/html';
+  const alias=loc&&loc.d.alias?loc.d.alias[0][0]:null;
+  const map=u=>alias?norm(alias+'/'+u.slice(loc.path.length)):norm(root.replace(/\/$/,'')+'/'+u)+(u.endsWith('/')&&u!=='/'?'/':'');
+  const idxD=firstD(sc,'index'); const idx=idxD?[].concat(...idxD):['index.html'];
+  const auD=firstD(sc,'autoindex'); const auto=!!(auD&&auD[0][0]==='on');
+  const tf=loc?(loc.d.try_files&&loc.d.try_files[0]):(ctx.srv.d.try_files&&ctx.srv.d.try_files[0]);
+  if(tf){
+    for(let i=0;i<tf.length-1;i++){
+      const t=subst(ctx,tf[i],uri); const fp=map(t);
+      if(t.endsWith('/')){ const n=get(fp.replace(/\/$/,'')||'/'); if(n&&n.t==='d') return dirIndex(ctx,t,fp,idx,auto,sc,depth); }
+      else { const n=get(fp); if(n&&n.t==='f') return fileResp(ctx,fp,n.c); }
+    }
+    const last=tf[tf.length-1];
+    if(/^=\d+$/.test(last)){ const code=+last.slice(1); if(code===404) errLog(ctx,`open() "${map(uri)}" failed (2: No such file or directory)`); return errPage(ctx,code,sc,depth); }
+    return serve(ctx,subst(ctx,last,uri),depth+1);
+  }
+  const fp=map(uri);
+  if(uri.endsWith('/')){ const n=get(fp.replace(/\/$/,'')||'/'); if(n&&n.t==='d') return dirIndex(ctx,uri,fp,idx,auto,sc,depth); errLog(ctx,`"${fp}${idx[0]}" is not found (2: No such file or directory)`); return errPage(ctx,404,sc,depth); }
+  const n=get(fp);
+  if(n&&n.t==='f') return fileResp(ctx,fp,n.c);
+  if(n&&n.t==='d') return {status:301,location:`http://${ctx.hostHdr}${uri}/`,body:defaultHtml(301,serverTokens(sc)),ctype:'text/html',served:'redirect',act:'Folder tanpa garis miring → 301 ke '+uri+'/'};
+  errLog(ctx,`open() "${fp}" failed (2: No such file or directory)`);
+  return errPage(ctx,404,sc,depth);
+}
+function serve(ctx,uri,depth){
+  const srv=ctx.srv, http=ctx.cfg.http;
+  if(depth>8){ errLog(ctx,`rewrite or internal redirection cycle while internally redirecting to "${uri}"`); return {status:500,body:defaultHtml(500,true),ctype:'text/html',served:'loop',act:'Pengalihan internal berputar (loop)'}; }
+  const loc=matchLoc(srv,uri);
+  if(depth===0) ctx.loc=loc;
+  const sc=[loc,srv,http].filter(Boolean);
+  const aclSc=sc.find(s=>s.acl.length);
+  if(aclSc){ const rule=aclSc.acl.find(r=>ipMatch(r.v,ctx.ip)); if(rule&&rule.t==='deny'){ errLog(ctx,'access forbidden by rule'); const r=errPage(ctx,403,sc,depth); r.act=`Ditolak oleh "deny ${rule.v}" untuk ${ctx.ip}`; r.denied=true; return r; } }
+  if(loc&&loc.d.internal&&depth===0){ const r=errPage(ctx,404,sc,depth); r.act='Lokasi internal tidak bisa diakses langsung'; return r; }
+  const ret=(srv.d.return&&srv.d.return[0])||(loc&&loc.d.return&&loc.d.return[0]);
+  if(ret){
+    const a0=ret[0];
+    if(!/^\d+$/.test(a0)){ const u=subst(ctx,a0,uri); return {status:302,location:u,body:defaultHtml(302,serverTokens(sc)),ctype:'text/html',served:'return',act:'return 302 → '+u}; }
+    const code=+a0; const txt=ret[1]!=null?subst(ctx,ret[1],uri):null;
+    if(code===444) return {empty:true,status:444,served:'return',act:'return 444 (koneksi ditutup)'};
+    if([301,302,303,307,308].includes(code)){ const u=txt||''; const loc2=u.startsWith('/')?`http://${ctx.hostHdr}${u}`:u; return {status:code,location:loc2,body:defaultHtml(code,serverTokens(sc)),ctype:'text/html',served:'return',act:`return ${code} → ${loc2}`}; }
+    if(txt!=null){ const dt=firstD(sc,'default_type'); return {status:code,body:txt,ctype:dt?dt[0][0]:'text/plain',served:'return',act:`return ${code} "${txt.length>30?txt.slice(0,30)+'…':txt}"`}; }
+    const r=errPage(ctx,code,sc,depth); r.served='return'; r.act='return '+code; return r;
+  }
+  if(loc&&loc.d.proxy_pass) return proxy(ctx,loc,uri);
+  return staticServe(ctx,uri,loc,sc,depth);
+}
+function request(urlStr,from,opt={}){
+  let s=(urlStr||'').trim(); if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s='http://'+s;
+  let u; try{ u=new URL(s); }catch(e){ return {error:'bad',url:s}; }
+  if(u.protocol!=='http:'&&u.protocol!=='https:') return {error:'proto',proto:u.protocol.replace(':',''),url:s};
+  const host=u.hostname.toLowerCase().replace(/^\[|\]$/g,''); const port=+(u.port||(u.protocol==='https:'?443:80));
+  let at;
+  if(from==='server'){
+    if(host==='localhost'||host.startsWith('127.')||host===IP||host===HOSTNAME) at='server';
+    else { const ip=hostsLookup(host); if(!ip) return {error:'resolve',host,port,url:u.href}; at=(ip.startsWith('127.')||ip===IP)?'server':'other'; }
+  } else {
+    if(host==='localhost'||host.startsWith('127.')) at='client';
+    else if(/^\d+\.\d+\.\d+\.\d+$/.test(host)&&host!==IP) at='other'; else at='server';
+  }
+  if(at==='client') return {error:'refused',host,port,url:u.href,note:'localhost di browser berarti PC siswa sendiri, bukan server.'};
+  if(at==='other') return {error:'timeout',host,port,url:u.href};
+  const viaLoop=from==='server'&&(host==='localhost'||host.startsWith('127.')||(hostsLookup(host)||'').startsWith('127.'));
+  const ip=from==='server'?(viaLoop?'127.0.0.1':IP):CLIENT;
+  const hostHdr=opt.hostHdr||u.host;
+  let uri; try{ uri=decodeURIComponent(u.pathname); }catch(e){ uri=u.pathname; }
+  if(port===3000){
+    if(from==='server'&&viaLoop){ const r=backend(uri+u.search,hostHdr); return Object.assign(r,{url:u.href,reason:'OK',headers:['X-Powered-By: Express','Content-Type: application/json; charset=utf-8','Content-Length: '+r.body.length,'Connection: keep-alive'],served:'backend-direct',act:'Langsung ke aplikasi backend (tanpa nginx)',direct:true}); }
+    return {error:'refused',host,port,url:u.href,note:'Aplikasi backend hanya mendengarkan di 127.0.0.1, jadi tidak bisa dibuka langsung dari jaringan.'};
+  }
+  if(!S.installed||S.svc!=='active'||!ACTIVE) return {error:'refused',host,port,url:u.href,note:S.installed?'nginx tidak berjalan.':'nginx belum terpasang di server.'};
+  const localAddr=viaLoop?'127.0.0.1':IP;
+  const cands=ACTIVE.servers.filter(sv=>sv.listens.some(l=>!l.v6&&l.port===port&&(l.addr==='*'||l.addr===localAddr)));
+  if(!cands.length) return {error:'refused',host,port,url:u.href,note:`Tidak ada server block nginx yang mendengarkan port ${port}${port===80?'':' untuk alamat ini'}.`};
+  const hn=(opt.hostHdr?opt.hostHdr.split(':')[0]:host).toLowerCase();
+  const pk=pickServer(cands,hn,port);
+  S.seq++;
+  const ctx={from,ip,hn,hostHdr,srv:pk.srv,cfg:ACTIVE,uri:u.pathname,search:u.search,errs:[],loc:null};
+  let r=serve(ctx,uri,0);
+  ctx.errs.forEach(e=>appendLog('/var/log/nginx/error.log',e));
+  if(r.empty){ appendLog('/var/log/nginx/access.log',`${ip} - - [${tAccess()}] "GET ${u.pathname}${u.search} HTTP/1.1" 444 0 "-" "${from==='server'?'curl/8.5.0':'Mozilla/5.0 (PC-Siswa)'}"`); record(hn,uri,444,r.served,from); return {error:'empty',host,port,url:u.href,trace:{srv:pk,loc:ctx.loc,act:r.act}}; }
+  const sc=[ctx.loc,pk.srv,ACTIVE.http].filter(Boolean);
+  const tok=serverTokens(sc);
+  const body=opt.head?'':(r.body||'');
+  const heads=['Server: '+(tok?`nginx/${VER} (Ubuntu)`:'nginx'),'Date: '+new Date().toUTCString(),'Content-Type: '+r.ctype+(r.ctype==='text/html'&&r.served!==undefined&&!String(r.served).startsWith('default')?'':''),'Content-Length: '+(r.body||'').length,'Connection: keep-alive'];
+  if(r.location) heads.push('Location: '+r.location);
+  if(r.xheaders) heads.push(...r.xheaders);
+  if(r.served&&typeof r.served==='string'&&r.served.startsWith('/')) heads.push('Accept-Ranges: bytes');
+  if(r.status<400){ const ah=[]; const hdSc=sc.find(s=>s.d.add_header); if(hdSc) hdSc.d.add_header.forEach(a=>ah.push(a[0]+': '+subst(ctx,a[1],uri))); heads.push(...ah); }
+  appendLog('/var/log/nginx/access.log',`${ip} - - [${tAccess()}] "${opt.head?'HEAD':'GET'} ${u.pathname}${u.search} HTTP/1.1" ${r.status} ${body.length} "-" "${from==='server'?'curl/8.5.0':'Mozilla/5.0 (PC-Siswa)'}"`);
+  record(hn,uri,r.status,r.served,from);
+  return {url:u.href,status:r.status,reason:REASON[r.status]||'',headers:heads,body,ctype:r.ctype,location:r.location,served:r.served,trace:{srv:pk,loc:ctx.loc,act:r.act}};
+}
+function record(hn,path,status,served,from){ S.reqs.push({hn,path,status,served:String(served||''),from}); if(S.reqs.length>300) S.reqs.splice(0,S.reqs.length-300); }
+
+/* ---------- service control ---------- */
+function activate(t){ S.snap=etcSnap(S.fs); ACTIVE=t.model; }
+function svcDo(verb){
+  if(!S.installed) return {err:`Failed to ${verb} nginx.service: Unit nginx.service not found.`,code:5};
+  const t=testConfig(S.fs);
+  const failJob=`Job for nginx.service failed because the control process exited with error code.\nSee "systemctl status nginx.service" and "journalctl -xeu nginx.service" for details.`;
+  if(verb==='stop'){ if(S.svc==='active'){ journal('systemd[1]','Stopping nginx.service - A high performance web server and a reverse proxy server...'); journal('systemd[1]','nginx.service: Deactivated successfully.'); journal('systemd[1]','Stopped nginx.service - A high performance web server and a reverse proxy server.'); } S.svc='inactive'; ACTIVE=null; return {}; }
+  if(verb==='reload'){
+    if(S.svc!=='active') return {err:'nginx.service is not active, cannot reload.',code:1};
+    journal('systemd[1]','Reloading nginx.service - A high performance web server and a reverse proxy server...');
+    if(!t.ok){ journal('nginx[1]',`nginx: [emerg] ${t.emerg}`); journal('systemd[1]','nginx.service: Control process exited, code=exited, status=1/FAILURE'); journal('systemd[1]','Reload failed for nginx.service - A high performance web server and a reverse proxy server.'); return {err:failJob,code:1}; }
+    t.warns.forEach(w=>journal('nginx['+(S.pid+3)+']','nginx: [warn] '+w));
+    activate(t); journal('systemd[1]','Reloaded nginx.service - A high performance web server and a reverse proxy server.'); return {};
+  }
+  if(verb==='start'&&S.svc==='active') return {};
+  if(verb==='restart'&&S.svc==='active'){ journal('systemd[1]','Stopping nginx.service - A high performance web server and a reverse proxy server...'); journal('systemd[1]','Stopped nginx.service - A high performance web server and a reverse proxy server.'); }
+  journal('systemd[1]','Starting nginx.service - A high performance web server and a reverse proxy server...');
+  if(!t.ok){ S.svc='failed'; ACTIVE=null; S.since=Date.now(); journal('nginx['+(S.pid+7)+']',`nginx: [emerg] ${t.emerg}`); journal('nginx['+(S.pid+7)+']','nginx: configuration file /etc/nginx/nginx.conf test failed'); journal('systemd[1]','nginx.service: Control process exited, code=exited, status=1/FAILURE'); journal('systemd[1]',"nginx.service: Failed with result 'exit-code'."); journal('systemd[1]','Failed to start nginx.service - A high performance web server and a reverse proxy server.'); return {err:failJob,code:1}; }
+  t.warns.forEach(w=>journal('nginx','nginx: [warn] '+w));
+  S.svc='active'; S.since=Date.now(); S.pid=1000+Math.floor(Math.random()*8000); activate(t);
+  journal('systemd[1]','Started nginx.service - A high performance web server and a reverse proxy server.');
+  return {};
+}
+function testOutput(t){
+  const lines=[];
+  if(t.ok){ t.warns.forEach(w=>lines.push(C('warn','nginx: [warn] '+w))); lines.push('nginx: the configuration file /etc/nginx/nginx.conf syntax is ok'); lines.push(C('ok','nginx: configuration file /etc/nginx/nginx.conf test is successful')); }
+  else { lines.push(C('err','nginx: [emerg] '+t.emerg)); lines.push(C('err','nginx: configuration file /etc/nginx/nginx.conf test failed')); }
+  return lines.join('\n');
+}
+
+/* ---------- install ---------- */
+function installNginx(){
+  const fs=S.fs; const put=(k,v)=>{ if(!fs[k]) fs[k]=v; };
+  ['/etc/nginx','/etc/nginx/sites-available','/etc/nginx/sites-enabled','/etc/nginx/conf.d','/etc/nginx/snippets','/var/www','/var/www/html','/var/log/nginx','/usr/share','/usr/share/nginx','/usr/share/nginx/html'].forEach(k=>put(k,D()));
+  put('/etc/nginx/nginx.conf',F(NGINX_CONF)); put('/etc/nginx/mime.types',F(MIME));
+  put('/etc/nginx/sites-available/default',F(DEFAULT_SITE));
+  put('/etc/nginx/sites-enabled/default',L('/etc/nginx/sites-available/default'));
+  put('/etc/nginx/snippets/fastcgi-php.conf',F('# regex to split $uri to $fastcgi_script_name and $fastcgi_path\n'));
+  put('/var/www/html/index.nginx-debian.html',F(WELCOME));
+  put('/usr/share/nginx/html/index.html',F(WELCOME));
+  put('/var/log/nginx/access.log',F('')); put('/var/log/nginx/error.log',F(''));
+  fs['/usr/sbin/nginx']=F('\x7fELF (program biner nginx)\n');
+  S.installed=true; S.enabled=true;
+}
+
+/* ---------- terminal ---------- */
+const $=s=>document.querySelector(s);
+const termOut=$('#termOut'), termBody=$('#termBody'), cmd=$('#cmd'), promptEl=$('#prompt');
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmt(s){ return esc(s).replace(/\x01(\w+)\x02([\s\S]*?)\x03/g,'<span class="c-$1">$2</span>'); }
+function out(s,cls){ if(s==null||s==='') return; const d=document.createElement('div'); d.className='ln'+(cls?' c-'+cls:''); d.innerHTML=fmt(String(s)); termOut.appendChild(d); while(termOut.childNodes.length>1200) termOut.firstChild.remove(); termBody.scrollTop=termBody.scrollHeight; }
+function cwdDisp(){ return S.cwd===HOME?'~':S.cwd.startsWith(HOME+'/')?'~'+S.cwd.slice(HOME.length):S.cwd; }
+function promptStr(){ return C('p','siswa@'+HOSTNAME)+':'+C('path',cwdDisp())+'$ '; }
+function setPrompt(){ promptEl.innerHTML=fmt(promptStr()); }
+
+function lex(s){
+  const t=[]; let cur='', q=null, has=false;
+  const push=()=>{ if(cur||has){ t.push(cur); cur=''; has=false; } };
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(q){ if(ch===q) q=null; else if(ch==='\\'&&q==='"'&&i+1<s.length&&'"\\'.includes(s[i+1])) cur+=s[++i]; else cur+=ch; continue; }
+    if(ch==='"'||ch==="'"){ q=ch; has=true; continue; }
+    if(ch==='\\'&&i+1<s.length){ cur+=s[++i]; continue; }
+    if(/\s/.test(ch)){ push(); continue; }
+    if(ch==='|'){ push(); t.push({op:'|'}); continue; }
+    if(ch==='>'){ push(); if(s[i+1]==='>'){ t.push({op:'>>'}); i++; } else t.push({op:'>'}); continue; }
+    if(ch==='&'&&s[i+1]==='&'){ push(); t.push({op:'&&'}); i++; continue; }
+    if(ch===';'){ push(); t.push({op:'&&'}); continue; }
+    cur+=ch;
+  }
+  if(q) return {err:'unexpected EOF while looking for matching `'+q+"'"};
+  push(); return {t};
+}
+function runLine(line){
+  out(promptStr()+line);
+  const l=line.trim(); if(!l) return;
+  S.hist.push(line); if(S.hist.length>200) S.hist.shift();
+  const lx=lex(l); if(lx.err){ out('bash: '+lx.err,'err'); return; }
+  const chains=[[]]; for(const x of lx.t){ if(typeof x==='object'&&x.op==='&&') chains.push([]); else chains[chains.length-1].push(x); }
+  try{ for(const ch of chains){ if(!ch.length) continue; const code=pipeline(ch); if(code!==0) break; } }
+  catch(e){ out('Simulator: perintah ini gagal diproses ('+(e&&e.message||e)+').','err'); }
+  save(); refresh();
+}
+function pipeline(toks){
+  const cmds=[[]]; for(const x of toks){ if(typeof x==='object'&&x.op==='|') cmds.push([]); else cmds[cmds.length-1].push(x); }
+  let stdin=null, code=0;
+  for(let i=0;i<cmds.length;i++){
+    let argv=cmds[i], red=null;
+    const ri=argv.findIndex(x=>typeof x==='object');
+    if(ri>=0){ const f=argv[ri+1]; if(typeof f!=='string'){ out("bash: syntax error near unexpected token `newline'",'err'); return 2; } red={app:argv[ri].op==='>>',file:f}; argv=argv.slice(0,ri).concat(argv.slice(ri+2)); }
+    let r={};
+    if(argv.length) r=exec(argv.map(String),stdin)||{};
+    code=r.code||0;
+    if(r.err) out(r.err,'err');
+    if(r.clear){ termOut.innerHTML=''; }
+    if(red){ const e=wr(abs(red.file),strip(r.out||''),false,red.app); if(e){ out(`bash: ${red.file}: ${ERRT[e]}`,'err'); if(e==='perm') out(C('dim','Petunjuk: pengalihan ">" dijalankan tanpa hak root. Pakai: echo "..." | sudo tee '+red.file)); code=1; } stdin=''; }
+    else stdin=r.out==null?'':r.out;
+    if(r.stop) return code;
+  }
+  if(stdin) out(String(stdin).replace(/\n$/,''));
+  return code;
+}
+function exec(argv,stdin){
+  let sudo=false;
+  if(argv[0]==='sudo'){
+    argv=argv.slice(1); sudo=true;
+    if(!argv.length) return {err:'usage: sudo command',code:1};
+    if(argv[0]==='-i'||argv[0]==='-s'||argv[0]==='su') return {err:'Shell root interaktif tidak tersedia di lab ini. Tulis sudo di depan setiap perintah.',code:1};
+  }
+  if(argv[0]==='su') return {err:'su: Authentication failure (gunakan sudo di depan perintah)',code:1};
+  const f=CMDS[argv[0]];
+  if(!f) return {err:`${argv[0]}: command not found`,code:127};
+  return f(argv.slice(1),{sudo,stdin})||{};
+}
+function flagsOf(a){ return a.filter(x=>/^-[a-zA-Z]+$/.test(x)).map(x=>x.slice(1)).join(''); }
+function plain(a){ return a.filter(x=>!/^-/.test(x)||x==='-'); }
+function fmtName(path,label){ const raw=S.fs[path]; if(raw&&raw.t==='l') return get(path)?C('ln',label):C('bad',label); if(raw&&raw.t==='d') return C('dir',label); return label; }
+function lline(path,label){
+  const raw=S.fs[path]||{t:'f',c:''};
+  const perm=raw.t==='d'?'drwxr-xr-x':raw.t==='l'?'lrwxrwxrwx':(path.startsWith('/var/log/nginx/')?'-rw-r-----':'-rw-r--r--');
+  const o=owner(path); const g=path.startsWith('/var/log/nginx/')?'adm ':o.padEnd(4);
+  const size=raw.t==='d'?4096:raw.t==='l'?raw.to.length:new Blob([raw.c]).size;
+  return `${perm} ${raw.t==='d'?2:1} ${(path.startsWith('/var/log/nginx/')?'www-data':o).padEnd(8)} ${g} ${String(size).padStart(5)} ${tLs()} ${fmtName(path,label)}${raw.t==='l'?' -> '+raw.to:''}`;
+}
+function readArgs(a,stdin,name){
+  const fs=plain(a); if(!fs.length) return {text:stdin||''};
+  let text='', errs=[];
+  for(const p of fs){ const n=get(abs(p)); if(!n) errs.push(`${name}: ${p}: No such file or directory`); else if(n.t==='d') errs.push(`${name}: ${p}: Is a directory`); else text+=n.c; }
+  return {text,err:errs.join('\n')||undefined};
+}
+function lastLines(text,n){ const ls=text.replace(/\n$/,'').split('\n'); return ls.slice(Math.max(0,ls.length-n)).join('\n'); }
+function numArg(a,def){ for(let i=0;i<a.length;i++){ if(a[i]==='-n'&&a[i+1]) return [+a[i+1]||def,a.slice(0,i).concat(a.slice(i+2))]; const m=a[i].match(/^-n?(\d+)$/); if(m) return [+m[1],a.slice(0,i).concat(a.slice(i+1))]; } return [def,a]; }
+
+const HELP=`${C('b','Perintah yang tersedia di lab ini')}
+  ${C('ok','Berkas')}     ls [-la]  cd  pwd  cat  head  tail  grep  mkdir [-p]  touch
+             rm [-r]  cp  mv  ln -s  unlink  echo  tee [-a]  nano/vim
+  ${C('ok','Paket')}      sudo apt update   sudo apt install nginx   sudo apt remove nginx
+  ${C('ok','Layanan')}    sudo systemctl start|stop|restart|reload|status|enable nginx
+             journalctl -u nginx
+  ${C('ok','nginx')}      sudo nginx -t   sudo nginx -T   sudo nginx -s reload   nginx -v
+  ${C('ok','Jaringan')}   curl [-I] URL   curl -H "Host: nama" URL   ss -tlnp   ip a
+  ${C('ok','Lainnya')}    clear  history  whoami  hostname  date
+
+${C('dim','Tips: tekan Tab untuk melengkapi nama file, panah atas untuk perintah sebelumnya.')}
+${C('dim','File di /etc dan /var hanya bisa diubah dengan sudo.')}`;
+
+const CMDS={
+  help:()=>({out:HELP}),
+  clear:()=>({clear:true}),
+  pwd:()=>({out:S.cwd}),
+  whoami:(a,o)=>({out:o.sudo?'root':'siswa'}),
+  id:(a,o)=>({out:o.sudo?'uid=0(root) gid=0(root) groups=0(root)':'uid=1000(siswa) gid=1000(siswa) groups=1000(siswa),27(sudo)'}),
+  hostname:()=>({out:HOSTNAME}),
+  uname:(a)=>({out:a.includes('-a')?`Linux ${HOSTNAME} 6.8.0-49-generic #49-Ubuntu SMP x86_64 GNU/Linux`:'Linux'}),
+  date:()=>({out:new Date().toString().replace(/GMT.*$/,'')+tzName()+' '+new Date().getFullYear()}),
+  history:()=>({out:S.hist.map((h,i)=>String(i+1).padStart(5)+'  '+h).join('\n')}),
+  exit:()=>({err:'Sesi lab tidak bisa ditutup. Gunakan tombol "Ulangi dari awal" untuk mengulang.',code:1}),
+  logout:()=>CMDS.exit(),
+  ls:(a)=>{
+    const f=flagsOf(a), lg=f.includes('l'), all=f.includes('a'); let ps=plain(a); if(!ps.length) ps=['.'];
+    const res=[], errs=[];
+    ps.forEach((p,pi)=>{
+      const ap=abs(p); const rp=rpar(ap); const raw=rp?S.fs[rp]:null; const n=get(ap);
+      if(!raw&&!n){ errs.push(`ls: cannot access '${p}': No such file or directory`); return; }
+      if(n&&n.t==='d'&&!(raw&&raw.t==='l'&&lg&&!p.endsWith('/'))){
+        const dr=real(ap); let names=kids(dr).map(base).filter(x=>all||!x.startsWith('.')); if(all) names=['.','..'].concat(names);
+        if(ps.length>1) res.push((pi?'\n':'')+p+':');
+        const pth=nm=>nm==='.'?dr:nm==='..'?dir(dr):join(dr,nm);
+        if(lg){ res.push('total '+names.length*4); names.forEach(nm=>res.push(lline(pth(nm),nm))); }
+        else if(names.length) res.push(names.map(nm=>fmtName(pth(nm),nm)).join('  '));
+      } else res.push(lg?lline(rp,p):fmtName(rp,p));
+    });
+    return {out:res.join('\n'),err:errs.join('\n')||undefined,code:errs.length?2:0};
+  },
+  ll:(a)=>CMDS.ls(['-la',...a]),
+  cd:(a)=>{ const p=plain(a)[0]; const t=abs(p||'~'); const n=get(t); if(!n) return {err:`bash: cd: ${p}: No such file or directory`,code:1}; if(n.t!=='d') return {err:`bash: cd: ${p}: Not a directory`,code:1}; S.cwd=real(t); setPrompt(); return {}; },
+  cat:(a,o)=>{ const r=readArgs(a,o.stdin,'cat'); return {out:r.text,err:r.err,code:r.err?1:0}; },
+  head:(a,o)=>{ const [n,rest]=numArg(a,10); const r=readArgs(rest,o.stdin,'head'); return {out:r.text.split('\n').slice(0,n).join('\n'),err:r.err}; },
+  tail:(a,o)=>{ const [n,rest]=numArg(a,10); const f=rest.includes('-f'); const r=readArgs(rest.filter(x=>x!=='-f'),o.stdin,'tail'); const res={out:r.text?lastLines(r.text,n):'',err:r.err}; if(f) res.out+=(res.out?'\n':'')+C('dim','(tail -f: mode memantau tidak tersedia, jalankan ulang perintah ini setelah membuka halaman)'); return res; },
+  grep:(a,o)=>{ const f=flagsOf(a); const ps=plain(a); const pat=ps[0]; if(pat==null) return {err:'Usage: grep [OPTION]... PATTERNS [FILE]...',code:2}; const r=readArgs(ps.slice(1),o.stdin,'grep'); let re; try{ re=new RegExp(pat,f.includes('i')?'i':''); }catch(e){ re=null; } const lines=r.text.replace(/\n$/,'').split('\n'); const outL=[]; lines.forEach((l,i)=>{ const m=re?re.test(l):l.includes(pat); if(m!==f.includes('v')) outL.push((f.includes('n')?C('ok',(i+1)+':'):'')+l); }); return {out:outL.join('\n'),err:r.err,code:outL.length?0:1}; },
+  mkdir:(a,o)=>{ const pp=flagsOf(a).includes('p'); const errs=[]; for(const p of plain(a)){ const ap=abs(p); if(pp){ const parts=ap.split('/').filter(Boolean); let cur=''; for(const s of parts){ cur+='/'+s; const n=get(cur); if(n){ if(n.t!=='d'){ errs.push(`mkdir: cannot create directory '${p}': Not a directory`); break; } continue; } const e=mk(cur,o.sudo); if(e){ errs.push(`mkdir: cannot create directory '${p}': ${ERRT[e]}`); break; } } } else { const e=mk(ap,o.sudo); if(e) errs.push(`mkdir: cannot create directory '${p}': ${ERRT[e]}`); } } if(!plain(a).length) return {err:'mkdir: missing operand',code:1}; return {err:errs.join('\n')||undefined,code:errs.length?1:0,hint:errs.some(e=>e.endsWith('denied'))}; },
+  touch:(a,o)=>{ const errs=[]; for(const p of plain(a)){ const ap=abs(p); if(get(ap)) continue; const e=wr(ap,'',o.sudo); if(e) errs.push(`touch: cannot touch '${p}': ${ERRT[e]}`); } return {err:errs.join('\n')||undefined,code:errs.length?1:0}; },
+  rm:(a,o)=>{ const f=flagsOf(a), rec=/r/i.test(f), force=f.includes('f'); const errs=[]; const ps=plain(a); if(!ps.length) return {err:'rm: missing operand',code:1};
+    for(const p of ps){ const ap=abs(p); if(ap==='/'){ errs.push("rm: it is dangerous to operate recursively on '/'"); continue; } const rp=rpar(ap); const raw=rp&&S.fs[rp]; if(!raw){ if(!force) errs.push(`rm: cannot remove '${p}': No such file or directory`); continue; } if(raw.t==='d'&&!rec){ errs.push(`rm: cannot remove '${p}': Is a directory`); continue; } if(!canW(rp,o.sudo)){ errs.push(`rm: cannot remove '${p}': Permission denied`); continue; } delete S.fs[rp]; if(raw.t==='d') Object.keys(S.fs).forEach(k=>{ if(k.startsWith(rp+'/')) delete S.fs[k]; }); if(S.cwd===rp||S.cwd.startsWith(rp+'/')){ S.cwd=HOME; setPrompt(); } }
+    return {err:errs.join('\n')||undefined,code:errs.length?1:0}; },
+  rmdir:(a,o)=>{ const errs=[]; for(const p of plain(a)){ const rp=rpar(abs(p)); const raw=rp&&S.fs[rp]; if(!raw){ errs.push(`rmdir: failed to remove '${p}': No such file or directory`); continue; } if(raw.t!=='d'){ errs.push(`rmdir: failed to remove '${p}': Not a directory`); continue; } if(kids(rp).length){ errs.push(`rmdir: failed to remove '${p}': Directory not empty`); continue; } if(!canW(rp,o.sudo)){ errs.push(`rmdir: failed to remove '${p}': Permission denied`); continue; } delete S.fs[rp]; } return {err:errs.join('\n')||undefined,code:errs.length?1:0}; },
+  unlink:(a,o)=>{ const p=plain(a)[0]; if(!p) return {err:'unlink: missing operand',code:1}; const rp=rpar(abs(p)); const raw=rp&&S.fs[rp]; if(!raw) return {err:`unlink: cannot unlink '${p}': No such file or directory`,code:1}; if(raw.t==='d') return {err:`unlink: cannot unlink '${p}': Is a directory`,code:1}; if(!canW(rp,o.sudo)) return {err:`unlink: cannot unlink '${p}': Permission denied`,code:1}; delete S.fs[rp]; return {}; },
+  cp:(a,o)=>{ const rec=/r/i.test(flagsOf(a)); const ps=plain(a); if(ps.length<2) return {err:'cp: missing destination file operand',code:1}; const [src,dst]=ps; const sp=abs(src); const sn=get(sp); if(!sn) return {err:`cp: cannot stat '${src}': No such file or directory`,code:1};
+    let dp=abs(dst); const dn=get(dp); if(dn&&dn.t==='d') dp=join(real(dp),base(sp));
+    if(sn.t==='f'){ const e=wr(dp,sn.c,o.sudo); return e?{err:`cp: cannot create regular file '${dst}': ${ERRT[e]}`,code:1}:{}; }
+    if(!rec) return {err:`cp: -r not specified; omitting directory '${src}'`,code:1};
+    const rs=real(sp); const e=mk(dp,o.sudo); if(e&&e!=='exists') return {err:`cp: cannot create directory '${dst}': ${ERRT[e]}`,code:1}; const rd=real(dp);
+    Object.keys(S.fs).filter(k=>k.startsWith(rs+'/')).sort().forEach(k=>{ S.fs[rd+k.slice(rs.length)]=Object.assign({},S.fs[k]); }); return {}; },
+  mv:(a,o)=>{ const ps=plain(a); if(ps.length<2) return {err:'mv: missing destination file operand',code:1}; const [src,dst]=ps; const sp=rpar(abs(src)); const raw=sp&&S.fs[sp]; if(!raw) return {err:`mv: cannot stat '${src}': No such file or directory`,code:1};
+    let dp=abs(dst); const dn=get(dp); if(dn&&dn.t==='d') dp=join(real(dp),base(sp)); const rd=rpar(dp); if(!rd||!S.fs[dir(rd)]) return {err:`mv: cannot move '${src}' to '${dst}': No such file or directory`,code:1};
+    if(!canW(sp,o.sudo)||!canW(rd,o.sudo)) return {err:`mv: cannot move '${src}' to '${dst}': Permission denied`,code:1};
+    Object.keys(S.fs).filter(k=>k===sp||k.startsWith(sp+'/')).forEach(k=>{ const v=S.fs[k]; delete S.fs[k]; S.fs[rd+k.slice(sp.length)]=v; }); return {}; },
+  ln:(a,o)=>{ const f=flagsOf(a); if(!f.includes('s')) return {err:'ln: hard link tidak dipakai di lab ini. Gunakan symbolic link: ln -s TARGET NAMA_LINK',code:1}; const ps=plain(a); if(!ps.length) return {err:'ln: missing file operand',code:1}; const tgt=ps[0]; let lp=abs(ps[1]||base(tgt)); const ln=get(lp); const lraw=S.fs[rpar(lp)||'']; if(ln&&ln.t==='d'&&!(lraw&&lraw.t==='l'&&!f.includes('n'))) lp=join(real(lp),base(tgt));
+    const rp=rpar(lp); const nm=ps[1]||base(tgt); if(!rp||!S.fs[dir(rp)]) return {err:`ln: failed to create symbolic link '${nm}': No such file or directory`,code:1};
+    if(S.fs[rp]&&!f.includes('f')) return {err:`ln: failed to create symbolic link '${ps[1]?lp.startsWith(abs(ps[1]))&&lp!==abs(ps[1])?ps[1].replace(/\/$/,'')+'/'+base(tgt):ps[1]:nm}': File exists`,code:1};
+    if(!canW(rp,o.sudo)) return {err:`ln: failed to create symbolic link '${nm}': Permission denied`,code:1};
+    S.fs[rp]=L(tgt); return {}; },
+  readlink:(a)=>{ const p=plain(a)[0]; if(!p) return {err:'readlink: missing operand',code:1}; const rp=rpar(abs(p)); const raw=rp&&S.fs[rp]; if(flagsOf(a).includes('f')) return {out:real(abs(p))}; return raw&&raw.t==='l'?{out:raw.to}:{code:1}; },
+  echo:(a)=>({out:a.filter(x=>x!=='-e'&&x!=='-n').join(' ')+(a.includes('-n')?'':'\n')}),
+  tee:(a,o)=>{ const app=flagsOf(a).includes('a'); const txt=o.stdin||''; const errs=[]; for(const p of plain(a)){ const e=wr(abs(p),strip(txt),o.sudo,app); if(e) errs.push(`tee: ${p}: ${ERRT[e]}`); } return {out:txt,err:errs.join('\n')||undefined,code:errs.length?1:0}; },
+  nano:(a,o)=>{ const p=plain(a).filter(x=>!x.startsWith('+'))[0]; if(!p) return {err:'Lab ini perlu nama file, contoh: sudo nano /etc/nginx/sites-available/sekolah',code:1}; const ap=abs(p); const n=get(ap); if(n&&n.t==='d') return {err:`"${p}" is a directory`,code:1}; const tgt=(S.fs[rpar(ap)||'']&&S.fs[rpar(ap)].t==='l')?real(ap):(rpar(ap)||ap); openEditor(ap,canW(tgt||ap,o.sudo)); return {out:C('dim',`[ Membuka ${ap} di Editor${canW(tgt||ap,o.sudo)?'':' (hanya baca, tanpa sudo)'} ]`),stop:false}; },
+  which:(a)=>{ const map={nginx:'/usr/sbin/nginx',curl:'/usr/bin/curl',nano:'/usr/bin/nano',systemctl:'/usr/bin/systemctl',node:'/usr/bin/node'}; const r=plain(a).map(x=>x==='nginx'&&!S.installed?null:map[x]||(CMDS[x]?'/usr/bin/'+x:null)).filter(Boolean); return {out:r.join('\n'),code:r.length?0:1}; },
+  apt:(a,o)=>{
+    const ps=plain(a); const sub=ps[0]; const pk=ps.slice(1); const y=a.includes('-y')||a.includes('--yes');
+    if(!sub) return {out:'apt 2.7.14 (amd64)\nUsage: apt [options] command\n\nPerintah yang sering dipakai: update, install, remove, purge, search, show'};
+    if(sub==='search') return {out:pk.some(x=>'nginx'.includes(x)||x.includes('nginx'))?`${C('ok','nginx')}/noble-updates ${PKG} amd64\n  small, powerful, scalable web/proxy server\n\n${C('ok','nginx-common')}/noble-updates ${PKG} all\n  small, powerful, scalable web/proxy server - common files`:''};
+    if(sub==='show'||sub==='policy') return pk[0]==='nginx'?{out:`Package: nginx\nVersion: ${PKG}\nPriority: optional\nSection: httpd\nOrigin: Ubuntu\nInstalled: ${S.installed?'yes':'no'}\nDescription: small, powerful, scalable web/proxy server`}:{err:`N: Unable to locate package ${pk[0]||''}`,code:100};
+    if(sub==='list') return {out:'Listing... Done\n'+(S.installed?`nginx/noble-updates,now ${PKG} amd64 [installed]`:'')};
+    if(!o.sudo) return {err:'E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)\nE: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?',code:100};
+    if(sub==='update'){ S.updated=true; return {out:['Hit:1 http://archive.ubuntu.com/ubuntu noble InRelease','Get:2 http://archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]','Get:3 http://security.ubuntu.com/ubuntu noble-security InRelease [126 kB]','Get:4 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages [702 kB]','Fetched 954 kB in 2s (477 kB/s)','Reading package lists... Done','Building dependency tree... Done','Reading state information... Done','12 packages can be upgraded. Run \'apt list --upgradable\' to see them.'].join('\n')}; }
+    if(sub==='upgrade') return {out:'Reading package lists... Done\nBuilding dependency tree... Done\nCalculating upgrade... Done\n0 upgraded, 0 newly installed, 0 to remove and 12 not upgraded.'};
+    if(sub==='install'){
+      if(!pk.length) return {out:'0 upgraded, 0 newly installed, 0 to remove and 12 not upgraded.'};
+      const head=['Reading package lists... Done','Building dependency tree... Done','Reading state information... Done'];
+      for(const p of pk){ if(!['nginx','nginx-full','nginx-core','curl','nano','vim','nginx-common'].includes(p)) return {out:head.join('\n'),err:`E: Unable to locate package ${p}`,code:100}; }
+      const lines=[...head];
+      pk.filter(p=>p!=='nginx'&&!p.startsWith('nginx')).forEach(p=>lines.push(`${p} is already the newest version.`));
+      if(pk.some(p=>p.startsWith('nginx'))){
+        if(S.installed) lines.push(`nginx is already the newest version (${PKG}).`,'0 upgraded, 0 newly installed, 0 to remove and 12 not upgraded.');
+        else {
+          if(!S.updated) lines.push(C('dim','(Daftar paket belum diperbarui. Biasakan menjalankan "sudo apt update" lebih dulu.)'));
+          lines.push('The following additional packages will be installed:','  nginx-common','Suggested packages:','  fcgiwrap nginx-doc ssl-cert','The following NEW packages will be installed:','  nginx nginx-common','0 upgraded, 2 newly installed, 0 to remove and 12 not upgraded.','Need to get 552 kB of archives.','After this operation, 1,596 kB of additional disk space will be used.');
+          if(!y) lines.push('Do you want to continue? [Y/n] Y');
+          lines.push(`Get:1 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 nginx-common all ${PKG} [31.2 kB]`,`Get:2 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 nginx amd64 ${PKG} [521 kB]`,'Fetched 552 kB in 1s (612 kB/s)','Preconfiguring packages ...','Selecting previously unselected package nginx-common.',`Unpacking nginx-common (${PKG}) ...`,'Selecting previously unselected package nginx.',`Unpacking nginx (${PKG}) ...`,`Setting up nginx-common (${PKG}) ...`,'Created symlink /etc/systemd/system/multi-user.target.wants/nginx.service → /usr/lib/systemd/system/nginx.service.',`Setting up nginx (${PKG}) ...`,' * Upgrading binary nginx                                              [ OK ]','Processing triggers for ufw (0.36.2-6) ...','Processing triggers for man-db (2.12.0-4build2) ...');
+          installNginx(); const r=svcDo('start'); if(r.err) lines.push(C('err',r.err));
+          else lines.push('',C('ok','nginx terpasang dan langsung berjalan.')+C('dim',' Cek dengan: systemctl status nginx'));
+        }
+      }
+      return {out:lines.join('\n')};
+    }
+    if(sub==='remove'||sub==='purge'||sub==='autoremove'){
+      if(sub==='autoremove'||!pk.some(p=>p.startsWith('nginx'))) return {out:'Reading package lists... Done\n0 upgraded, 0 newly installed, 0 to remove and 12 not upgraded.'};
+      if(!S.installed) return {out:"Package 'nginx' is not installed, so not removed"};
+      svcDo('stop'); S.installed=false; S.enabled=false; delete S.fs['/usr/sbin/nginx'];
+      const lines=['Reading package lists... Done','The following packages will be REMOVED:','  nginx'+(sub==='purge'?'* nginx-common*':''),`Removing nginx (${PKG}) ...`];
+      if(sub==='purge'){ Object.keys(S.fs).forEach(k=>{ if(k==='/etc/nginx'||k.startsWith('/etc/nginx/')) delete S.fs[k]; }); lines.push(`Purging configuration files for nginx-common (${PKG}) ...`); }
+      return {out:lines.join('\n')};
+    }
+    return {err:`E: Invalid operation ${sub}`,code:100};
+  },
+  systemctl:(a,o)=>{
+    const ps=plain(a); const verb=ps[0]; const unit=(ps[1]||'').replace(/\.service$/,'');
+    if(!verb) return {err:'Lab ini mendukung: systemctl start|stop|restart|reload|status|enable|disable|is-active nginx',code:1};
+    if(verb==='list-units') return {out:'  nginx.service   loaded '+(S.svc==='active'?'active running':'inactive dead')+'\n  ssh.service     loaded active running\n  api-sekolah.service loaded active running'};
+    if(!unit) return {err:`Too few arguments.`,code:1};
+    if(unit!=='nginx'){ if(unit==='ssh'||unit==='sshd'||unit==='api-sekolah') return verb==='status'?{out:`● ${unit}.service\n     Active: ${C('ok','active (running)')}`}:{err:'Layanan ini tidak boleh diubah di lab.',code:1}; return {err:`Unit ${unit}.service could not be found.`,code:4}; }
+    if(verb==='status') return statusOut();
+    if(verb==='is-active') return {out:S.installed?(S.svc==='active'?'active':S.svc):'inactive',code:S.svc==='active'?0:3};
+    if(verb==='is-enabled') return {out:S.installed?(S.enabled?'enabled':'disabled'):'not-found'};
+    if(!['start','stop','restart','reload','enable','disable','reload-or-restart'].includes(verb)) return {err:`Unknown command verb ${verb}.`,code:1};
+    if(!o.sudo) return {err:`Failed to ${verb} nginx.service: Access denied\nSee system logs and 'systemctl status nginx.service' for details.\n`+C('dim','Petunjuk: tambahkan sudo di depan perintah.'),code:1};
+    if(!S.installed) return {err:`Failed to ${verb} nginx.service: Unit nginx.service not found.`,code:5};
+    if(verb==='enable'){ S.enabled=true; return {out:'Synchronizing state of nginx.service with SysV service script with /usr/lib/systemd/systemd-sysv-install.\nExecuting: /usr/lib/systemd/systemd-sysv-install enable nginx'}; }
+    if(verb==='disable'){ S.enabled=false; return {out:'Removed "/etc/systemd/system/multi-user.target.wants/nginx.service".'}; }
+    return svcDo(verb==='reload-or-restart'?(S.svc==='active'?'reload':'restart'):verb);
+  },
+  service:(a,o)=>{ const ps=plain(a); if(ps[0]!=='nginx') return {err:`${ps[0]||'service'}: unrecognized service`,code:1}; if(ps[1]==='configtest') return CMDS.nginx(['-t'],o); return CMDS.systemctl([ps[1]||'status','nginx'],o); },
+  journalctl:(a)=>{ const lines=S.journal.slice(-25); return {out:lines.length?lines.map(l=>l.includes('[emerg]')||l.includes('Failed')||l.includes('failed')?C('err',l):l).join('\n'):'-- No entries --'}; },
+  nginx:(a,o)=>{
+    if(!S.installed) return {err:"Command 'nginx' not found, but can be installed with:\nsudo apt install nginx",code:127};
+    const pre=o.sudo?'':C('warn','nginx: [alert] could not open error log file: open() "/var/log/nginx/error.log" failed (13: Permission denied)')+'\n';
+    if(a.includes('-v')) return {err:`nginx version: nginx/${VER} (Ubuntu)`};
+    if(a.includes('-V')) return {err:`nginx version: nginx/${VER} (Ubuntu)\nbuilt with OpenSSL 3.0.13 30 Jan 2024\nTLS SNI support enabled\nconfigure arguments: --prefix=/usr/share/nginx --conf-path=/etc/nginx/nginx.conf --http-log-path=/var/log/nginx/access.log --error-log-path=stderr ...`};
+    if(a.includes('-t')||a.includes('-T')){
+      const t=testConfig(S.fs); let s=pre+testOutput(t);
+      if(a.includes('-T')&&t.ok){ const seen=[]; t.files.forEach(f=>{ if(seen.includes(f)) return; seen.push(f); s+=`\n# configuration file ${f}:\n${readF(f)}`; }); }
+      if(!o.sudo&&t.ok) s+='\n'+C('dim','(Tip: jalankan dengan sudo agar tidak muncul peringatan izin.)');
+      return {out:s,code:t.ok?0:1};
+    }
+    const si=a.indexOf('-s');
+    if(si>=0){ const sig=a[si+1];
+      if(!['reload','stop','quit','reopen'].includes(sig)) return {err:`nginx: invalid option: "-s ${sig||''}"`,code:1};
+      if(S.svc!=='active') return {err:pre+'nginx: [error] invalid PID number "" in "/run/nginx.pid"',code:1};
+      if(!o.sudo) return {err:pre+`nginx: [alert] kill(${S.pid}, 1) failed (1: Operation not permitted)`,code:1};
+      if(sig==='reload'){ const t=testConfig(S.fs); if(!t.ok) return {err:'nginx: [emerg] '+t.emerg,code:1}; t.warns.forEach(w=>out(C('warn','nginx: [warn] '+w))); activate(t); journal('nginx','signal process started'); return {out:C('dim','signal process started')}; }
+      if(sig==='stop'||sig==='quit'){ S.svc='inactive'; ACTIVE=null; return {}; }
+      return {};
+    }
+    if(!a.length){ if(!o.sudo) return {err:pre+'nginx: [emerg] open() "/run/nginx.pid" failed (13: Permission denied)',code:1}; if(S.svc==='active') return {err:'nginx: [emerg] bind() to 0.0.0.0:80 failed (98: Address already in use)\nnginx: [emerg] still could not bind()',code:1}; const r=svcDo('start'); return r.err?{err:'nginx: [emerg] '+testConfig(S.fs).emerg,code:1}:{}; }
+    return {err:'nginx: invalid option: "'+a[0]+'"\nPakai: nginx -t | nginx -T | nginx -s reload | nginx -v',code:1};
+  },
+  curl:(a)=>{
+    let head=false, inc=false, verbose=false, hostHdr=null, url=null;
+    for(let i=0;i<a.length;i++){ const x=a[i];
+      if(x==='-I'||x==='--head') head=true; else if(x==='-i'||x==='--include') inc=true; else if(x==='-v'||x==='--verbose') verbose=true;
+      else if(x==='-H'||x==='--header'){ const h=a[++i]||''; const m=h.match(/^\s*host\s*:\s*(.+)$/i); if(m) hostHdr=m[1].trim(); }
+      else if(/^-[sSLkf]+$/.test(x)) {} else if(x==='-o'||x==='-X'||x==='-d'||x==='-A'){ i++; } else if(!x.startsWith('-')) url=x; }
+    if(!url) return {err:"curl: try 'curl --help' or 'curl --manual' for more information",code:2};
+    const r=request(url,'server',{hostHdr,head});
+    saveSoon();
+    if(r.error){
+      const msgs={bad:`curl: (3) URL rejected: Malformed input to a URL function`,proto:`curl: (1) Protocol "${r.proto}" not supported`,resolve:`curl: (6) Could not resolve host: ${r.host}`,refused:`curl: (7) Failed to connect to ${r.host} port ${r.port} after 0 ms: Couldn't connect to server`,timeout:`curl: (28) Failed to connect to ${r.host} port ${r.port} after 3001 ms: Timeout was reached`,empty:`curl: (52) Empty reply from server`};
+      let e=msgs[r.error]||'curl: error'; if(r.error==='resolve') e+='\n'+C('dim',`Petunjuk: server belum mengenal nama "${r.host}". Tambahkan ke /etc/hosts atau pakai: curl -H "Host: ${r.host}" http://127.0.0.1/`); else if(r.note) e+='\n'+C('dim',r.note);
+      return {err:e,code:r.error==='resolve'?6:7};
+    }
+    const statusLine=`HTTP/1.1 ${r.status} ${r.reason}`;
+    const hdrs=[statusLine,...r.headers].join('\n');
+    let s='';
+    if(verbose){ const u=new URL(r.url); s+=C('dim',`*   Trying ${u.hostname==='localhost'?'127.0.0.1':u.hostname}:${u.port||80}...\n* Connected\n> GET ${u.pathname}${u.search} HTTP/1.1\n> Host: ${hostHdr||u.host}\n> User-Agent: curl/8.5.0\n> Accept: */*\n>`)+'\n'+[statusLine,...r.headers].map(h=>'< '+h).join('\n')+'\n<\n'+r.body; }
+    else if(head) s=hdrs+'\n';
+    else if(inc) s=hdrs+'\n\n'+r.body;
+    else s=r.body;
+    return {out:s};
+  },
+  ss:(a,o)=>{
+    const rows=[['State','Recv-Q','Send-Q','Local Address:Port','Peer Address:Port','Process']];
+    rows.push(['LISTEN','0','4096','0.0.0.0:22','0.0.0.0:*',o.sudo?'users:(("sshd",pid=702,fd=3))':'']);
+    rows.push(['LISTEN','0','511','127.0.0.1:3000','0.0.0.0:*',o.sudo?'users:(("node",pid=812,fd=18))':'']);
+    if(S.svc==='active'&&ACTIVE){ const seen={}; ACTIVE.servers.forEach(sv=>sv.listens.forEach(l=>{ const k=(l.v6?'[::]':(l.addr==='*'?'0.0.0.0':l.addr))+':'+l.port; if(seen[k]) return; seen[k]=1; rows.push(['LISTEN','0','511',k,l.v6?'[::]:*':'0.0.0.0:*',o.sudo?`users:(("nginx",pid=${S.pid},fd=${5+Object.keys(seen).length}))`:'']); })); }
+    const w=rows[0].map((_,i)=>Math.max(...rows.map(r=>r[i].length)));
+    return {out:rows.map(r=>r.map((c,i)=>c.padEnd(w[i])).join(' ').trimEnd()).join('\n')+(o.sudo?'':'\n'+C('dim','(Tambahkan sudo untuk melihat nama proses.)'))};
+  },
+  netstat:(a,o)=>CMDS.ss(a,o),
+  ip:(a)=>{ if(!a.length||!['a','addr','address'].includes(a[0])) return {out:'Pakai: ip a'}; return {out:`1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN\n    inet 127.0.0.1/8 scope host lo\n2: ${C('b','eth0')}: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP\n    link/ether 52:54:00:1a:2b:3c brd ff:ff:ff:ff:ff:ff\n    inet ${C('ok','192.168.10.20/24')} brd 192.168.10.255 scope global eth0`}; },
+  ifconfig:()=>({out:`eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500\n        inet 192.168.10.20  netmask 255.255.255.0  broadcast 192.168.10.255\n\nlo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536\n        inet 127.0.0.1  netmask 255.0.0.0`}),
+  ping:(a)=>{ const h=plain(a)[0]; if(!h) return {err:'ping: usage error: Destination address required',code:1}; return {out:`PING ${h} 56(84) bytes of data.\n64 bytes from ${h}: icmp_seq=1 ttl=64 time=0.41 ms\n64 bytes from ${h}: icmp_seq=2 ttl=64 time=0.38 ms\n\n--- ${h} ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss`}; },
+  ufw:(a,o)=>{ if(!o.sudo) return {err:'ERROR: You need to be root to run this script',code:1}; if(a[0]==='status') return {out:'Status: inactive'}; if(a[0]==='app'&&a[1]==='list') return {out:'Available applications:\n  Nginx Full\n  Nginx HTTP\n  Nginx HTTPS\n  OpenSSH'}; return {out:'Rules updated\nRules updated (v6)\n'+C('dim','(Firewall di server lab nonaktif, jadi aturan ini belum berpengaruh.)')}; },
+  node:()=>({err:'Aplikasi backend sudah berjalan sebagai layanan api-sekolah di 127.0.0.1:3000.',code:1}),
+};
+CMDS.vim=CMDS.nano; CMDS.vi=CMDS.nano; CMDS['apt-get']=CMDS.apt; CMDS.micro=CMDS.nano;
+
+function statusOut(){
+  if(!S.installed) return {err:'Unit nginx.service could not be found.',code:4};
+  const en=S.enabled?'enabled':'disabled';
+  let act, dot;
+  if(S.svc==='active'){ act=C('ok','active (running)')+` since ${tStatus(S.since)}; ${ago(S.since)}`; dot=C('ok','●'); }
+  else if(S.svc==='failed'){ act=C('err','failed')+` (Result: exit-code) since ${tStatus(S.since)}; ${ago(S.since)}`; dot=C('err','×'); }
+  else { act='inactive (dead)'; dot='○'; }
+  const lines=[`${dot} nginx.service - A high performance web server and a reverse proxy server`,`     Loaded: loaded (/usr/lib/systemd/system/nginx.service; ${en}; preset: enabled)`,`     Active: ${act}`,'       Docs: man:nginx(8)'];
+  if(S.svc==='active') lines.push(`   Main PID: ${S.pid} (nginx)`,'      Tasks: 3 (limit: 2275)','     Memory: 2.6M (peak: 2.9M)','        CPU: 21ms','     CGroup: /system.slice/nginx.service',`             ├─${S.pid} "nginx: master process /usr/sbin/nginx -g daemon on; master_process on;"`,`             ├─${S.pid+1} "nginx: worker process"`,`             └─${S.pid+2} "nginx: worker process"`);
+  const j=S.journal.slice(-6); if(j.length){ lines.push(''); j.forEach(l=>lines.push(l.includes('[emerg]')||/Failed|failed/.test(l)?C('err',l):l)); }
+  return {out:lines.join('\n'),code:S.svc==='active'?0:3};
+}
+
+/* ---------- editor ---------- */
+const edText=$('#edText'), gutter=$('#gutter');
+let ED=null;
+function openEditor(path,writable){
+  const n=get(path);
+  ED={path,writable,orig:n&&n.t==='f'?n.c:'',isNew:!n};
+  edText.value=ED.orig; edText.readOnly=!writable;
+  $('#edPath').textContent=path;
+  const m=$('#edMode'); m.textContent=writable?'Bisa diubah':'Hanya baca'; m.className='tag '+(writable?'rw':'ro');
+  $('#edSave').disabled=!writable;
+  $('#edEmpty').hidden=true; $('#edWrap').hidden=false;
+  edMsg(ED.isNew?'[ File baru ]':writable?`[ Membaca ${ED.orig.split('\n').length-(ED.orig.endsWith('\n')?1:0)} baris ]`:'[ File tidak bisa ditulis. Buka ulang dengan: sudo nano '+path+' ]',writable?'':'bad');
+  updGutter(); dirtyUi(); switchTab('editor');
+  setTimeout(()=>{ edText.focus(); edText.setSelectionRange(0,0); edText.scrollTop=0; },0);
+}
+function edMsg(t,cls){ const e=$('#edMsg'); e.textContent=t; e.className='emsg'+(cls?' '+cls:''); }
+function updGutter(){ const n=edText.value.split('\n').length; let s=''; for(let i=1;i<=n;i++) s+=i+'\n'; gutter.textContent=s; gutter.scrollTop=edText.scrollTop; }
+function dirtyUi(){ const d=!!(ED&&edText.value!==ED.orig); $('#edDirty').hidden=!d; $('#edBadge').hidden=!d; }
+function edSave(){
+  if(!ED) return;
+  if(!ED.writable){ edMsg(`[ Error writing ${ED.path}: Permission denied ]  Buka ulang dengan sudo nano ${ED.path}`,'bad'); return; }
+  const v=edText.value; const e=wr(ED.path,v,true);
+  if(e){ edMsg(`[ Error writing ${ED.path}: ${ERRT[e]} ]${e==='noent'?'  Folder induknya belum ada, buat dulu dengan mkdir -p':''}`,'bad'); return; }
+  ED.orig=v; ED.isNew=false; const n=v.split('\n').length-(v.endsWith('\n')?1:0);
+  edMsg(`[ Tersimpan ${n} baris ke ${ED.path} ]`,'ok'); out(C('dim',`[ nano: tersimpan ${ED.path} (${n} baris) ]`)); dirtyUi(); save(); refresh();
+}
+function edClose(){ if(ED&&edText.value!==ED.orig&&!edClose.warned){ edMsg('Ada perubahan yang belum disimpan. Klik Tutup sekali lagi untuk membuang perubahan.','bad'); edClose.warned=true; setTimeout(()=>edClose.warned=false,4000); return; } edClose.warned=false; ED=null; $('#edWrap').hidden=true; $('#edEmpty').hidden=false; dirtyUi(); renderFileList(); cmd.focus(); }
+edText.addEventListener('input',()=>{ updGutter(); dirtyUi(); });
+edText.addEventListener('scroll',()=>{ gutter.scrollTop=edText.scrollTop; });
+edText.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='o')){ e.preventDefault(); edSave(); return; }
+  if(e.key==='Escape'){ e.preventDefault(); edClose(); return; }
+  if(e.key==='Tab'&&!edText.readOnly){ e.preventDefault(); const s=edText.selectionStart, en=edText.selectionEnd; edText.setRangeText('    ',s,en,'end'); updGutter(); dirtyUi(); }
+  if(e.key==='Enter'&&!edText.readOnly){ const s=edText.selectionStart; const ls=edText.value.lastIndexOf('\n',s-1)+1; const ind=(edText.value.slice(ls,s).match(/^[ \t]*/)||[''])[0]; if(ind){ e.preventDefault(); edText.setRangeText('\n'+ind,s,edText.selectionEnd,'end'); updGutter(); dirtyUi(); } }
+});
+$('#edSave').onclick=edSave; $('#edClose').onclick=edClose;
+function renderFileList(){
+  const L0=[['/etc/nginx/nginx.conf','konfigurasi utama'],['/etc/nginx/sites-available/default','situs default'],['/etc/nginx/sites-available/sekolah','virtual host sekolah'],['/var/www/sekolah/index.html','halaman sekolah'],['/etc/hosts','nama host server'],['/var/log/nginx/error.log','log error'],['/var/log/nginx/access.log','log akses'],[HOME+'/catatan.txt','catatan']];
+  const fl=$('#flist'); fl.innerHTML='';
+  const items=L0.filter(([p])=>{ const n=get(p); return n&&n.t==='f'; });
+  if(!items.length){ fl.innerHTML='<p style="margin:0;color:var(--muted)">File nginx akan muncul di sini setelah nginx dipasang.</p>'; return; }
+  items.forEach(([p,d])=>{ const b=document.createElement('button'); b.className='fbtn'; b.innerHTML=`${esc(p)}<span>${esc(d)}</span>`; b.onclick=()=>{ out(promptStr()+'sudo nano '+p); openEditor(p,true); }; fl.appendChild(b); });
+}
+
+/* ---------- browser ---------- */
+const frame=$('#frame'), addr=$('#addr');
+let BR={hist:[],cur:null,last:null,showHead:false};
+function errHtml(r){
+  const map={refused:['Situs ini tidak dapat dijangkau',`${r.host} menolak untuk terhubung.`,'ERR_CONNECTION_REFUSED'],timeout:['Situs ini tidak dapat dijangkau',`${r.host} terlalu lama merespons.`,'ERR_CONNECTION_TIMED_OUT'],empty:['Halaman ini tidak berfungsi',`${r.host} tidak mengirim data apa pun.`,'ERR_EMPTY_RESPONSE'],bad:['Alamat tidak valid','Periksa kembali penulisan alamat.','ERR_INVALID_URL'],proto:['Protokol tidak didukung','Browser lab hanya membuka alamat http:// dan https://.','ERR_UNKNOWN_URL_SCHEME'],resolve:['Alamat tidak ditemukan',`Nama ${r.host} tidak dikenal.`,'ERR_NAME_NOT_RESOLVED']}[r.error]||['Galat','',''];
+  const hints={refused:'<li>Pastikan nginx sudah terpasang dan berjalan: <code>systemctl status nginx</code></li><li>Pastikan ada server block yang mendengarkan port ini</li>',timeout:'<li>Alamat IP ini bukan server lab. Server lab: <code>192.168.10.20</code></li>',empty:'<li>Server menjawab dengan <code>return 444</code> (menutup koneksi)</li>'};
+  return `<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#202124;background:#fff;margin:0;padding:48px 32px;max-width:600px}h1{font-size:22px;font-weight:500;margin:22px 0 8px}p{color:#5f6368;margin:0 0 14px}code{background:#f1f3f4;padding:1px 5px;border-radius:4px;font-size:13px}.ic{width:56px;height:56px;border-radius:10px;background:#f1f3f4;display:grid;place-items:center;font-size:26px;color:#9aa0a6}.code{font-size:12px;color:#70757a;letter-spacing:.03em;margin-top:18px}ul{color:#5f6368;padding-left:20px;line-height:1.7}.note{border-left:3px solid #c58a00;padding:6px 10px;background:#fff8e6;color:#5b4300;margin:12px 0}</style><div class="ic">!</div><h1>${map[0]}</h1><p>${esc(map[1])}</p>${r.note?`<div class="note">${esc(r.note)}</div>`:''}<p>Coba:</p><ul>${hints[r.error]||'<li>Periksa kembali alamatnya</li>'}</ul><div class="code">${map[2]}</div>`;
+}
+function bodyHtml(r){
+  if(r.ctype==='text/html') return r.body;
+  const style='<style>body{margin:0;padding:14px;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;color:#1f2933;background:#fff;white-space:pre-wrap;word-break:break-word}</style>';
+  if(/json|text\/plain|javascript|css/.test(r.ctype)) return '<!doctype html><meta charset="utf-8">'+style+esc(r.body);
+  return `<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:32px;color:#333}code{background:#f1f3f4;padding:1px 5px;border-radius:4px}</style><h2 style="font-weight:500">Browser akan mengunduh file ini</h2><p>Server mengirim tipe <code>${esc(r.ctype)}</code>, jadi browser tidak menampilkannya sebagai halaman.</p><p>Isi yang diterima:</p><pre style="background:#f6f8f9;padding:12px;border-radius:6px;white-space:pre-wrap">${esc(r.body.slice(0,2000))}</pre>`;
+}
+function go(url,push=true){
+  let r=request(url,'browser'); const chain=[]; let n=0;
+  while(!r.error&&r.location&&[301,302,303,307,308].includes(r.status)&&n<6){ chain.push(`${r.status} → ${r.location}`); r=request(r.location,'browser'); n++; }
+  const finalUrl=r.url||url;
+  if(push&&BR.cur!==finalUrl){ if(BR.cur) BR.hist.push(BR.cur); }
+  BR.cur=finalUrl; BR.last=r; BR.chain=chain;
+  addr.value=finalUrl;
+  frame.srcdoc=r.error?errHtml(r):bodyHtml(r);
+  renderTrace(); save(); refresh();
+}
+function renderTrace(){
+  const r=BR.last, t=$('#trace'); t.innerHTML='';
+  const add=(h)=>{ const s=document.createElement('span'); s.innerHTML=h; t.appendChild(s.firstElementChild||s); };
+  if(!r){ add('<span class="tr">Belum ada permintaan</span>'); return; }
+  if(r.error){ add(`<span class="code sx">${({refused:'Ditolak',timeout:'Timeout',empty:'Kosong',bad:'URL salah',proto:'Protokol',resolve:'DNS'})[r.error]||'Galat'}</span>`); add(`<span class="tr">${esc(r.note||'Tidak ada balasan HTTP dari server')}</span>`); }
+  else {
+    add(`<span class="code s${String(r.status)[0]}">${r.status} ${esc(r.reason)}</span>`);
+    (BR.chain||[]).forEach(c=>add(`<span class="tr">${esc(c)}</span>`));
+    if(r.trace){ const sv=r.trace.srv.srv; add(`<span class="tr" title="${esc(sv.file+':'+sv.line)}">server <b>${esc(sname(sv))}</b>${r.trace.srv.byName?'':' (default)'} · ${esc(base(sv.file))}:${sv.line}</span>`); add(`<span class="tr">location <b>${r.trace.loc?esc((r.trace.loc.mod?r.trace.loc.mod+' ':'')+r.trace.loc.path):'(tidak ada)'}</b></span>`); if(r.trace.act) add(`<span class="tr" title="${esc(r.trace.act)}">${esc(r.trace.act)}</span>`); }
+  }
+  add('<span class="spacer"></span>');
+  const b=document.createElement('button'); b.className='btn sm'; b.textContent=BR.showHead?'Sembunyikan header':'Lihat header'; b.disabled=!!r.error; b.onclick=()=>{ BR.showHead=!BR.showHead; renderTrace(); }; t.appendChild(b);
+  const h=$('#heads'); h.hidden=!BR.showHead||!!r.error;
+  if(!r.error){ const u=new URL(r.url); h.textContent=`GET ${u.pathname}${u.search} HTTP/1.1\nHost: ${u.host}\nUser-Agent: Mozilla/5.0 (PC-Siswa)\n\nHTTP/1.1 ${r.status} ${r.reason}\n${r.headers.join('\n')}`; }
+  $('#bBack').disabled=!BR.hist.length;
+}
+frame.addEventListener('load',()=>{
+  let doc; try{ doc=frame.contentDocument; }catch(e){ return; } if(!doc) return;
+  doc.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('a'); if(!a) return; e.preventDefault(); const href=a.getAttribute('href'); if(!href||href.startsWith('#')) return; let next; try{ next=new URL(href,BR.cur||'http://192.168.10.20/').href; }catch(x){ return; } go(next); });
+  doc.addEventListener('submit',e=>e.preventDefault());
+});
+$('#addrForm').addEventListener('submit',e=>{ e.preventDefault(); go(addr.value); });
+$('#bGo').onclick=()=>go(addr.value);
+$('#bReload').onclick=()=>go(BR.cur||addr.value,false);
+$('#bBack').onclick=()=>{ const p=BR.hist.pop(); if(p) go(p,false); };
+const MARKS=['http://192.168.10.20/','http://sekolah.test/','http://sekolah.test/halaman-tidak-ada','http://sekolah.test/api/siswa','http://sekolah.test/admin','http://192.168.10.20:3000/'];
+MARKS.forEach(m=>{ const b=document.createElement('button'); b.className='mark'; b.textContent=m.replace('http://',''); b.onclick=()=>go(m); $('#marks').appendChild(b); });
+
+/* ---------- missions ---------- */
+const reqs=f=>S.reqs.some(f);
+const MISSIONS=[
+  {t:'Pasang nginx',s:'apt',d:'Perbarui daftar paket, lalu pasang nginx di server.',runs:['sudo apt update','sudo apt install nginx -y'],
+    ok:()=>S.installed},
+  {t:'Buka halaman default',s:'systemctl & browser',d:'Pastikan layanan nginx berjalan, lalu buka <code>http://192.168.10.20</code> di Browser PC siswa sampai muncul halaman Welcome to nginx.',runs:['systemctl status nginx','curl -I http://localhost'],
+    ok:()=>reqs(r=>r.status===200&&r.served==='/var/www/html/index.nginx-debian.html')},
+  {t:'Siapkan folder website',s:'/var/www/sekolah',d:'Buat folder <code>/var/www/sekolah</code> berisi file <code>index.html</code> untuk website sekolah.',runs:['sudo mkdir -p /var/www/sekolah','sudo nano /var/www/sekolah/index.html'],
+    code:'<!DOCTYPE html>\n<html>\n<head><title>SMK Nusantara</title></head>\n<body>\n  <h1>Selamat datang di SMK Nusantara</h1>\n  <p>Website ini dilayani oleh nginx.</p>\n</body>\n</html>',codeLab:'Contoh isi index.html',
+    ok:()=>{ const n=get('/var/www/sekolah/index.html'); return !!(n&&n.t==='f'&&n.c.trim()); }},
+  {t:'Tulis virtual host',s:'sites-available',d:'Buat file <code>/etc/nginx/sites-available/sekolah</code> untuk domain <code>sekolah.test</code> dengan root <code>/var/www/sekolah</code>.',runs:['sudo nano /etc/nginx/sites-available/sekolah'],
+    code:'server {\n    listen 80;\n    server_name sekolah.test;\n\n    root /var/www/sekolah;\n    index index.html;\n\n    location / {\n        try_files $uri $uri/ =404;\n    }\n}',codeLab:'Isi file sekolah',
+    ok:()=>{ const t=readF('/etc/nginx/sites-available/sekolah'); if(!t) return false; try{ const tree=parseConf(t,'x'); return tree.some(n=>n.name==='server'&&n.children&&n.children.some(c=>c.name==='server_name'&&c.args.includes('sekolah.test'))&&n.children.some(c=>c.name==='root'&&c.args[0]&&c.args[0].replace(/\/$/,'')==='/var/www/sekolah')); }catch(e){ return false; } }},
+  {t:'Aktifkan situs',s:'symlink & reload',d:'Aktifkan situs dengan symlink ke <code>sites-enabled</code>, uji konfigurasi, reload, lalu buka <code>http://sekolah.test</code> di Browser.',runs:['sudo ln -s /etc/nginx/sites-available/sekolah /etc/nginx/sites-enabled/','sudo nginx -t','sudo systemctl reload nginx'],
+    note:'Tulis target symlink dengan path lengkap (diawali /). Path relatif sering membuat link yang rusak.',
+    ok:()=>reqs(r=>r.hn==='sekolah.test'&&r.status===200&&r.served.startsWith('/var/www/sekolah/'))},
+  {t:'Halaman 404 kustom',s:'error_page',d:'Buat <code>/var/www/sekolah/404.html</code>, lalu pasang <code>error_page</code> agar alamat yang tidak ada di sekolah.test menampilkan halaman itu.',runs:['sudo nano /var/www/sekolah/404.html','sudo nano /etc/nginx/sites-available/sekolah','sudo nginx -t && sudo systemctl reload nginx'],
+    code:'    error_page 404 /404.html;\n\n    location = /404.html {\n        internal;\n    }',codeLab:'Tambahkan di dalam blok server',
+    ok:()=>reqs(r=>r.hn==='sekolah.test'&&r.status===404&&r.served.startsWith('errorpage:/var/www/sekolah/'))},
+  {t:'Reverse proxy ke API',s:'proxy_pass',d:'Aplikasi backend berjalan di <code>127.0.0.1:3000</code>. Teruskan semua permintaan <code>/api/</code> di sekolah.test ke aplikasi itu, lalu buka <code>http://sekolah.test/api/siswa</code>.',runs:['curl http://127.0.0.1:3000/','sudo nano /etc/nginx/sites-available/sekolah','sudo nginx -t && sudo systemctl reload nginx'],
+    code:'    location /api/ {\n        proxy_pass http://127.0.0.1:3000;\n        proxy_set_header Host $host;\n    }',codeLab:'Tambahkan di dalam blok server',
+    ok:()=>reqs(r=>r.hn==='sekolah.test'&&r.path.startsWith('/api')&&r.status===200&&r.served==='proxy:3000')},
+  {t:'Batasi halaman admin',s:'allow & deny',d:'Buat lokasi <code>/admin</code> yang menolak akses dari jaringan (403 di Browser), tetapi tidak ditolak saat diakses dari server sendiri.',runs:['sudo nano /etc/nginx/sites-available/sekolah','sudo nginx -t && sudo systemctl reload nginx','echo "127.0.0.1 sekolah.test" | sudo tee -a /etc/hosts','curl -I http://sekolah.test/admin'],
+    code:'    location /admin {\n        allow 127.0.0.1;\n        deny all;\n    }',codeLab:'Tambahkan di dalam blok server',
+    ok:()=>reqs(r=>r.hn==='sekolah.test'&&r.path.startsWith('/admin')&&r.status===403&&r.from==='browser')&&reqs(r=>r.hn==='sekolah.test'&&r.path.startsWith('/admin')&&r.status!==403&&r.from==='server')},
+];
+let toastT=null;
+function renderMissions(){
+  let newly=null;
+  MISSIONS.forEach((m,i)=>{ if(!S.done.includes(i)&&m.ok()){ S.done.push(i); newly=i; } });
+  const cur=MISSIONS.findIndex((m,i)=>!S.done.includes(i));
+  if(newly!==null){ const t=$('#toast'); t.textContent=`Misi ${newly+1} selesai: ${MISSIONS[newly].t}`+(cur<0?' · Semua misi tuntas!':''); t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,5000); if(S.open===newly||S.open==null) S.open=cur>=0?cur:newly; }
+  if(S.open==null) S.open=cur>=0?cur:0;
+  const ol=$('#mlist'); ol.innerHTML='';
+  MISSIONS.forEach((m,i)=>{
+    const li=document.createElement('li'); const done=S.done.includes(i);
+    li.className='mitem'+(done?' done':'')+(i===cur?' cur':'')+(S.open===i?' open':'');
+    li.innerHTML=`<button class="mhead" aria-expanded="${S.open===i}"><span class="dot">${done?'✓':i+1}</span><span><span class="mt">${esc(m.t)}</span><br><span class="ms">${esc(m.s)}${done?' · selesai':''}</span></span></button>`;
+    if(S.open===i){
+      const b=document.createElement('div'); b.className='mbody';
+      b.innerHTML=`<p>${m.d}</p>${m.note?`<p style="color:var(--warn)">${esc(m.note)}</p>`:''}<details class="hint"><summary>Lihat petunjuk</summary><div class="lab">Klik perintah untuk menyalinnya ke terminal:</div><div class="runs"></div>${m.code?`<div class="lab">${esc(m.codeLab||'')}</div><pre>${esc(m.code)}</pre>`:''}</details>`;
+      const runs=b.querySelector('.runs');
+      m.runs.forEach(c=>{ const x=document.createElement('button'); x.className='run'; x.textContent=c; x.onclick=()=>{ cmd.value=c; cmd.focus(); }; runs.appendChild(x); });
+      li.appendChild(b);
+    }
+    li.querySelector('.mhead').onclick=()=>{ S.open=S.open===i?-1:i; save(); renderMissions(); };
+    ol.appendChild(li);
+  });
+  const n=S.done.length; $('#progTxt').textContent=`${n} / ${MISSIONS.length}`; $('#progBar').style.width=(n/MISSIONS.length*100)+'%';
+  if(newly!==null) save();
+}
+
+/* ---------- header status ---------- */
+function refresh(){
+  const p=$('#svcPill');
+  if(!S.installed){ p.className='pill'; p.textContent='nginx belum terpasang'; }
+  else if(S.svc==='active'){ p.className='pill ok'; p.textContent='nginx berjalan'; }
+  else if(S.svc==='failed'){ p.className='pill bad'; p.textContent='nginx gagal start'; }
+  else { p.className='pill'; p.textContent='nginx berhenti'; }
+  $('#pendPill').hidden=!(S.svc==='active'&&S.snap&&nginxKeys(S.fs)!==nginxKeys(S.snap));
+  renderMissions();
+  if(!ED) renderFileList();
+}
+let saveT=null; function saveSoon(){ clearTimeout(saveT); saveT=setTimeout(()=>{ save(); refresh(); },50); }
+
+/* ---------- tabs ---------- */
+function switchTab(t){ $('#tabB').setAttribute('aria-selected',t==='browser'); $('#tabE').setAttribute('aria-selected',t==='editor'); $('#pBrowser').hidden=t!=='browser'; $('#pEditor').hidden=t!=='editor'; }
+$('#tabB').onclick=()=>switchTab('browser'); $('#tabE').onclick=()=>switchTab('editor');
+
+/* ---------- input ---------- */
+let hIdx=-1, draft='';
+function complete(){
+  const v=cmd.value; const m=v.match(/(\S*)$/); const word=m[1]; const before=v.slice(0,v.length-word.length);
+  const isCmd=!before.trim()||/^\s*sudo\s+$/.test(before);
+  let opts;
+  if(isCmd) opts=Object.keys(CMDS).filter(c=>c.startsWith(word)).map(c=>c+' ');
+  else {
+    const dpart=word.includes('/')?word.slice(0,word.lastIndexOf('/')+1):''; const pre=word.slice(dpart.length);
+    const rd=real(abs(dpart||'.')); const n=rd&&S.fs[rd]; if(!n||n.t!=='d') return;
+    opts=kids(rd).map(base).filter(x=>x.startsWith(pre)&&(pre.startsWith('.')||!x.startsWith('.'))).map(x=>{ const nn=get(join(rd,x)); return dpart+x+(nn&&nn.t==='d'?'/':' '); });
+  }
+  if(!opts.length) return;
+  if(opts.length===1){ cmd.value=before+opts[0]; return; }
+  let lcp=opts[0]; for(const o of opts){ while(!o.startsWith(lcp)) lcp=lcp.slice(0,-1); }
+  if(lcp.length>word.length) cmd.value=before+lcp;
+  else { out(promptStr()+v); out(opts.map(o=>o.trim().replace(/\/$/,'').split('/').pop()+(o.endsWith('/')?'/':'')).join('  ')); }
+}
+cmd.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){ e.preventDefault(); const v=cmd.value; cmd.value=''; hIdx=-1; runLine(v); setPrompt(); return; }
+  if(e.key==='Tab'){ e.preventDefault(); complete(); return; }
+  if(e.key==='ArrowUp'){ e.preventDefault(); if(!S.hist.length) return; if(hIdx===-1){ draft=cmd.value; hIdx=S.hist.length; } hIdx=Math.max(0,hIdx-1); cmd.value=S.hist[hIdx]; return; }
+  if(e.key==='ArrowDown'){ e.preventDefault(); if(hIdx===-1) return; hIdx++; if(hIdx>=S.hist.length){ hIdx=-1; cmd.value=draft; } else cmd.value=S.hist[hIdx]; return; }
+  if(e.ctrlKey&&e.key.toLowerCase()==='l'){ e.preventDefault(); termOut.innerHTML=''; return; }
+  if(e.ctrlKey&&e.key.toLowerCase()==='c'&&!cmd.selectionStart===cmd.selectionEnd){ return; }
+  if(e.ctrlKey&&e.key.toLowerCase()==='c'&&cmd.selectionStart===cmd.selectionEnd){ e.preventDefault(); out(promptStr()+cmd.value+'^C'); cmd.value=''; hIdx=-1; }
+});
+termBody.addEventListener('mouseup',()=>{ const sel=window.getSelection(); if(!sel||sel.isCollapsed) cmd.focus(); });
+$('#helpBtn').onclick=()=>{ runLine('help'); cmd.focus(); };
+$('#clearBtn').onclick=()=>{ termOut.innerHTML=''; cmd.focus(); };
+const rb=$('#resetBtn'); let rbT=null;
+rb.onclick=()=>{
+  if(!rb.classList.contains('danger')){ rb.classList.add('danger'); rb.textContent='Klik lagi untuk menghapus semua'; clearTimeout(rbT); rbT=setTimeout(()=>{ rb.classList.remove('danger'); rb.textContent='Ulangi dari awal'; },3500); return; }
+  clearTimeout(rbT); rb.classList.remove('danger'); rb.textContent='Ulangi dari awal';
+  S=fresh(); ACTIVE=null; ED=null; $('#edWrap').hidden=true; $('#edEmpty').hidden=false; BR={hist:[],cur:null,last:null,showHead:false};
+  save(); termOut.innerHTML=''; motd(false); setPrompt(); refresh(); go('http://192.168.10.20/',false); cmd.focus();
+};
+
+/* ---------- boot ---------- */
+function motd(rest){
+  out(`Welcome to Ubuntu 24.04.1 LTS (GNU/Linux 6.8.0-49-generic x86_64)
+
+  ${C('b','Lab Server Nginx')} · Praktik Administrasi Server SMK TKJ
+  Server   : ${HOSTNAME} (192.168.10.20)
+  Pengguna : siswa  ${C('dim','(pakai sudo untuk perintah administrator)')}
+  Backend  : aplikasi API sudah berjalan di 127.0.0.1:3000
+
+Ketik ${C('ok','help')} untuk daftar perintah. Ikuti misi di panel kiri.
+${rest?C('warn','Sesi sebelumnya dipulihkan dari browser ini.')+'\n':''}Last login: ${DAY[new Date().getDay()]} ${tLs()} ${new Date().getFullYear()} from 192.168.10.50`);
+}
+if(S.svc==='active'&&S.snap){ const t=testConfig(S.snap); if(t.ok) ACTIVE=t.model; else { S.svc='failed'; } }
+motd(restored); setPrompt(); refresh(); renderFileList();
+go('http://192.168.10.20/',false);
+cmd.focus({preventScroll:true});
+})();
+</script>
+
+</body></html>
